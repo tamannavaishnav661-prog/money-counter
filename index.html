@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#002d62">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="POS Kiosk">
+  <title>Bank CSP &amp; BC Point POS Portal</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</head>
+<body>
+  <!-- ========================================================
+       AUTHENTIC SBI KIOSK BANKING LOGIN SCREEN
+       ======================================================== -->
+  <div id="kioskLoginView" class="kiosk-login-overlay" style="display:flex;">
+    <!-- Login Top Strip -->
+    <div class="login-top-strip">
+      <div>
+        <span style="font-weight: 700; color: #ffffff;">POS Banking Portal</span>
+      </div>
+      <div class="login-security-tag">
+        <span>🔒</span> Secure Login
+      </div>
+    </div>
+
+    <!-- Login Center Container -->
+    <div class="login-center-wrapper">
+      <div class="login-card-box">
+        <!-- Auth Mode Tabs (Login vs Create Account) -->
+        <div class="auth-tabs-nav">
+          <button type="button" class="auth-tab-btn active" id="authTabBtnLogin" onclick="App.switchAuthMode('login')">
+            <span>🔐</span> Login
+          </button>
+          <button type="button" class="auth-tab-btn" id="authTabBtnRegister" onclick="App.switchAuthMode('register')">
+            <span>➕</span> Create Account
+          </button>
+        </div>
+
+        <!-- 1. LOGIN TAB VIEW -->
+        <div id="authViewLogin">
+          <div class="login-card-header" style="padding: 20px 24px 14px;">
+            <h2 class="login-title-main" style="font-size: 1.35rem; color: #002d62;">Login</h2>
+            <p class="login-title-sub">Select or enter your credentials to open your counter</p>
+          </div>
+
+          <form class="login-card-body" id="kioskLoginForm" onsubmit="App.submitLogin(event)">
+            <!-- Username -->
+            <div class="login-field-group">
+              <label class="login-label" for="loginKoCodeInp">Username</label>
+              <div class="login-input-wrap">
+                <span class="login-input-icon">👤</span>
+                <input type="text" id="loginKoCodeInp" class="login-control" placeholder="Enter Username" required autocomplete="username">
+              </div>
+            </div>
+
+            <!-- Password / PIN -->
+            <div class="login-field-group">
+              <label class="login-label" for="loginPasswordInp">PIN / Password</label>
+              <div class="login-input-wrap">
+                <span class="login-input-icon">🔒</span>
+                <input type="password" id="loginPasswordInp" class="login-control" placeholder="Enter 4-digit PIN" required autocomplete="current-password">
+                <button type="button" class="login-toggle-pwd" id="loginTogglePwdBtn" onclick="App.togglePasswordVisibility('loginPasswordInp', this)" title="Show/Hide PIN">👁️</button>
+              </div>
+            </div>
+
+            <!-- Security Captcha -->
+            <div class="login-field-group">
+              <label class="login-label">Security Captcha</label>
+              <div class="login-captcha-row">
+                <div class="login-captcha-display" id="loginCaptchaText">7B9K2</div>
+                <button type="button" class="btn-captcha-refresh" onclick="App.generateLoginCaptcha()" title="Refresh Captcha">🔄</button>
+                <div class="login-input-wrap" style="flex: 1.2;">
+                  <input type="text" id="loginCaptchaInp" class="login-control" placeholder="Enter code" style="padding-left:14px; text-transform:uppercase;" maxlength="6" required autocomplete="off">
+                </div>
+              </div>
+            </div>
+
+            <!-- Options -->
+            <div class="login-options-row">
+              <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="checkbox" id="loginRememberMe" checked>
+                <span>Remember User</span>
+              </label>
+              <a href="javascript:void(0)" onclick="App.switchAuthMode('register')" style="color: #0284c7; font-weight: 700; text-decoration: none;">+ New User? Register</a>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn-login-submit" id="loginSubmitBtn">
+              Login to Kiosk
+            </button>
+          </form>
+        </div>
+
+        <!-- 2. CREATE ACCOUNT TAB VIEW -->
+        <div id="authViewRegister" style="display: none;">
+          <div class="login-card-header" style="padding: 20px 24px 14px; background: linear-gradient(180deg, #f0fdf4 0%, #e2f7e7 100%);">
+            <h2 class="login-title-main" style="font-size: 1.35rem; color: #166534;">Create Account</h2>
+            <p class="login-title-sub">Register a new isolated user account &amp; counter</p>
+          </div>
+
+          <form class="login-card-body" id="kioskRegisterForm" onsubmit="App.submitRegister(event)">
+            <!-- Unique Username -->
+            <div class="login-field-group">
+              <label class="login-label" for="regUsernameInp">Unique Username *</label>
+              <div class="login-input-wrap">
+                <span class="login-input-icon">👤</span>
+                <input type="text" id="regUsernameInp" class="login-control" placeholder="Enter Username" required autocomplete="username">
+              </div>
+            </div>
+
+            <!-- Shop / Kiosk Name -->
+            <div class="login-field-group">
+              <label class="login-label" for="regKioskNameInp">Kiosk / Shop Name (Optional)</label>
+              <div class="login-input-wrap">
+                <span class="login-input-icon">🏪</span>
+                <input type="text" id="regKioskNameInp" class="login-control" placeholder="Enter Kiosk / Shop Name">
+              </div>
+            </div>
+
+            <!-- 4-Digit PIN & Confirm PIN -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div class="login-field-group">
+                <label class="login-label" for="regPinInp">Create 4-digit PIN *</label>
+                <div class="login-input-wrap">
+                  <span class="login-input-icon">🔒</span>
+                  <input type="password" id="regPinInp" class="login-control" placeholder="Enter 4-digit PIN" maxlength="8" required>
+                </div>
+              </div>
+              <div class="login-field-group">
+                <label class="login-label" for="regPinConfirmInp">Confirm PIN *</label>
+                <div class="login-input-wrap">
+                  <span class="login-input-icon">🔑</span>
+                  <input type="password" id="regPinConfirmInp" class="login-control" placeholder="Re-enter PIN" maxlength="8" required>
+                </div>
+              </div>
+            </div>
+
+            <!-- Register Captcha -->
+            <div class="login-field-group">
+              <label class="login-label">Security Captcha</label>
+              <div class="login-captcha-row">
+                <div class="login-captcha-display" id="regCaptchaText">4K8M2</div>
+                <button type="button" class="btn-captcha-refresh" onclick="App.generateRegCaptcha()" title="Refresh Captcha">🔄</button>
+                <div class="login-input-wrap" style="flex: 1.2;">
+                  <input type="text" id="regCaptchaInp" class="login-control" placeholder="Enter code" style="padding-left:14px; text-transform:uppercase;" maxlength="6" required autocomplete="off">
+                </div>
+              </div>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn-login-submit" id="regSubmitBtn" style="background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);">
+              Create Account &amp; Start Counter
+            </button>
+
+            <div style="text-align: center; margin-top: 14px; font-size: 0.85rem;">
+              <span>Already have an account? </span>
+              <a href="javascript:void(0)" onclick="App.switchAuthMode('login')" style="color: #0284c7; font-weight: 700; text-decoration: none;">Login Here</a>
+            </div>
+          </form>
+        </div>
+
+        <!-- Card Footer -->
+        <div class="login-footer-security">
+          <span>POS Kiosk Multi-User Management System</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="kioskAppWrapper" style="display:none;">
+
+
+  <!-- ========================================================
+       TOP HEADER (DARK NAVY THEME - AS PER SCREENSHOT)
+       ======================================================== -->
+  <header class="kiosk-header">
+    
+
+    <!-- Main Header Bar -->
+    <div class="kiosk-main-header">
+      <div class="header-brand-block">
+        <!-- SBI Circular Emblem -->
+        <div class="sbi-emblem-badge" title="State Bank of India">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" fill="#0083ca"/>
+            <circle cx="50" cy="38" r="14" fill="#ffffff"/>
+            <rect x="44" y="38" width="12" height="48" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <div class="center-meta-titles">
+          <div class="center-title-row">
+            <h1 class="center-name-heading" id="kioskNameHeading">Maa Vaishno Digital Seva &amp; Bank CSP Point</h1>
+            <span class="user-active-chip" title="Active Logged-in Operator">👤 <strong id="headerActiveUserDisplay">operator</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Header Right Balance Widgets (From Screenshot) -->
+      <div class="header-right-widgets">
+        <!-- Cash in Hand Widget -->
+        <div class="header-balance-pill pill-cash" title="Physical Cash in Counter Drawer">
+          <div class="pill-icon">💵</div>
+          <div class="pill-text">
+            <span class="pill-label">CASH IN HAND</span>
+            <span class="pill-amount" id="headerCashInHandDisplay">₹ 0.00</span>
+          </div>
+        </div>
+
+        <!-- BC Wallet Widget (Interlinked with Cash in Hand) -->
+        <div class="header-balance-pill pill-wallet" title="Bank BC Portal Digital Wallet Balance (Interlinked with Cash In Hand)">
+          <div class="pill-icon">🌐</div>
+          <div class="pill-text">
+            <span class="pill-label">BC WALLET</span>
+            <span class="pill-amount" id="headerBcWalletDisplay">₹ 0.00</span>
+          </div>
+          <div class="wallet-pill-btns">
+            <button type="button" class="btn-pill-action btn-pill-in" onclick="App.openWalletTransferModal('IN')" title="Add Cash to BC Wallet (+ Cash In to Wallet, − Cash from Drawer)">+ Cash In</button>
+            <button type="button" class="btn-pill-action btn-pill-out" onclick="App.openWalletTransferModal('OUT')" title="Withdraw from BC Wallet (− Cash from Wallet, + Cash to Drawer)">− Cash Out</button>
+          </div>
+        </div>
+
+        <!-- Bank Account Balance Widget -->
+        <div class="header-balance-pill pill-bank" title="Bank Settlement Current Account Balance (UPI Linked)">
+          <div class="pill-icon">🏦</div>
+          <div class="pill-text">
+            <span class="pill-label">BANK A/C</span>
+            <span class="pill-amount" id="headerBankAccountDisplay">₹ 0.00</span>
+          </div>
+        </div>
+
+        <!-- Day Closing Quick Button -->
+        <button type="button" class="btn-header-dayclose" onclick="App.switchTab('day_open_close', document.getElementById('navTabDayClose'))">
+          <span>📋</span> Day Closing
+        </button>
+
+        <!-- Edit Profile/Settings Button -->
+        <button type="button" class="btn-header-settings" onclick="App.openSettingsModal()" title="Kiosk Details &amp; Settings">
+          <span>⚙️</span> Settings
+        </button>
+
+        <!-- Logout Button -->
+        <button type="button" class="btn-header-logout" onclick="App.logout()" title="Logout / Lock Terminal">
+          <span>🔒</span> Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================
+       NAVIGATION TABS (MODERATE ENGLISH - 6 STREAMLINED MODULES)
+       ======================================================== -->
+  <nav class="kiosk-nav-bar">
+    <div class="kiosk-nav-container">
+      <button type="button" class="nav-tab-btn" id="navTabWithdrawal" onclick="App.switchTab('cash_withdrawal', this)">
+        1. Cash Withdrawal (AEPS / mATM)
+      </button>
+      <button type="button" class="nav-tab-btn" id="navTabDeposit" onclick="App.switchTab('cash_deposit', this)">
+        2. Cash Deposit (AEPS / DMT)
+      </button>
+      <button type="button" class="nav-tab-btn" id="navTabNoteCounter" onclick="App.switchTab('note_counter', this)">
+        3. Cash Denominations &amp; Drawer Ledger
+      </button>
+      <button type="button" class="nav-tab-btn active" id="navTabDailyRegister" onclick="App.switchTab('daily_register', this)">
+        4. Daily Transaction Register
+      </button>
+      <button type="button" class="nav-tab-btn" id="navTabOnlinePay" onclick="App.switchTab('online_money', this)">
+        5. Online Money Management (UPI)
+      </button>
+      <button type="button" class="nav-tab-btn" id="navTabDayClose" onclick="App.switchTab('day_open_close', this)">
+        6. Day Open &amp; Close (Reconciliation)
+      </button>
+      <button type="button" class="nav-tab-btn" id="navTabKhataBook" onclick="App.switchTab('khatabook', this)">
+        7. Khatabook (Customer Ledger &amp; Udhaar)
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================
+       MAIN APPLICATION VIEWS
+       ======================================================== -->
+  <main class="kiosk-main-content">
+
+    <!-- ========================================================
+         VIEW 4: दैनिक बीसी लेन-देन रजिस्टर एवं रिपोर्ट (EXACT SCREENSHOT)
+         ======================================================== -->
+    <section class="kiosk-view-section active-view" id="view_daily_register">
+      
+      <!-- Top Title Card -->
+      <div class="register-top-header-card">
+        <div class="reg-title-wrap">
+          <div class="reg-icon-box">📑</div>
+          <div>
+            <h2>Daily BC Transaction Register &amp; Reports</h2>
+            <p>Official Bank BC transaction audit, branch verification, and customer ledger</p>
+          </div>
+        </div>
+        <div class="reg-actions-wrap">
+          <button type="button" class="btn-reg-export" onclick="App.exportRegisterCSV()">
+            <span>📊</span> Export Excel / CSV
+          </button>
+          <button type="button" class="btn-reg-print" onclick="App.printDailyRegister()">
+            <span>🖨️</span> Print Daily Register
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Toolbar -->
+      <div class="register-filter-bar">
+        <div class="filter-search-box">
+          <span class="search-icon-placeholder">🔍</span>
+          <input type="text" id="regSearchInput" class="filter-search-input" placeholder="Search by RRN, Name, Mobile or Account..." oninput="App.applyRegisterFilters()">
+        </div>
+
+        <div class="filter-date-group" id="regDatePillGroup">
+          <button type="button" class="date-pill-btn active" onclick="App.setRegisterDateFilter('TODAY', this)">Today</button>
+          <button type="button" class="date-pill-btn" onclick="App.setRegisterDateFilter('YESTERDAY', this)">Yesterday</button>
+          <button type="button" class="date-pill-btn" onclick="App.setRegisterDateFilter('ALL', this)">All Dates</button>
+          <input type="date" id="regCustomDatePicker" class="filter-select" style="padding:4px 8px; font-size:0.78rem;" onchange="App.setRegisterCustomDate(this.value)">
+        </div>
+
+        <div>
+          <select id="regServiceFilter" class="filter-select" onchange="App.applyRegisterFilters()">
+            <option value="ALL">All Services</option>
+            <option value="AEPS_CASH">AEPS Cash Withdrawal</option>
+            <option value="AEPS_DEPOSIT">AEPS Cash Deposit</option>
+            <option value="MICRO_ATM_DEP">Micro ATM Deposit</option>
+            <option value="MICRO_ATM">Micro ATM Withdrawal</option>
+            <option value="DMT_TRANSFER">Money Transfer (DMT)</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="regBankFilter" class="filter-select" onchange="App.applyRegisterFilters()">
+            <option value="ALL">All Banks</option>
+            <option value="State Bank of India">State Bank of India (SBI)</option>
+            <option value="ICICI Bank">ICICI Bank</option>
+            <option value="Bank of Baroda">Bank of Baroda (BOB)</option>
+            <option value="Punjab National Bank">Punjab National Bank (PNB)</option>
+            <option value="Aryavart Bank">Aryavart Bank (RRB)</option>
+            <option value="Canara Bank">Canara Bank</option>
+            <option value="HDFC Bank">HDFC Bank</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 4 Summary KPI Cards (From Screenshot) -->
+      <div class="kpi-cards-grid">
+        <div class="kpi-stat-card card-count">
+          <div class="kpi-stat-title"><span>🔢</span> Total Transactions</div>
+          <div class="kpi-stat-value" id="kpiTotalTxnCount">0</div>
+          <div class="kpi-stat-subtext" id="kpiTxnBreakdown">0 Debits • 0 Credits</div>
+        </div>
+
+        <div class="kpi-stat-card card-cashout">
+          <div class="kpi-stat-title"><span>📤</span> Total Cash Out (Withdrawals)</div>
+          <div class="kpi-stat-value" id="kpiTotalCashOut">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cash dispensed at counter</div>
+        </div>
+
+        <div class="kpi-stat-card card-cashin">
+          <div class="kpi-stat-title"><span>📥</span> Total Cash In (Deposits)</div>
+          <div class="kpi-stat-value" id="kpiTotalCashIn">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cash received at counter</div>
+        </div>
+
+        <div class="kpi-stat-card card-comm">
+          <div class="kpi-stat-title"><span>💰</span> Total Commission Earned</div>
+          <div class="kpi-stat-value" id="kpiTotalCommission">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cumulative agent earnings</div>
+        </div>
+      </div>
+
+      <!-- Official Register Sheet Table (From Screenshot) -->
+      <div class="register-sheet-box">
+        <div class="register-sheet-header-banner">
+          <h3>
+            <span>🏛️</span> STATE BANK OF INDIA - BUSINESS CORRESPONDENT DAILY TRANSACTION REGISTER
+          </h3>
+        </div>
+
+        <div class="register-table-responsive">
+          <table class="table-csp-register">
+            <thead>
+              <tr>
+                <th style="width:30px;">#</th>
+                <th>Time / Date</th>
+                <th>RRN / STAN</th>
+                <th>Service Type</th>
+                <th>Customer Name</th>
+                <th>Account / Aadhaar</th>
+                <th>Bank Name</th>
+                <th style="text-align:right;">Withdrawal (DR)</th>
+                <th style="text-align:right;">Deposit (CR)</th>
+                
+                <th style="text-align:center;">Slip</th>
+              </tr>
+            </thead>
+            <tbody id="dailyRegisterTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+            <tfoot>
+              <tr class="grand-total-row">
+                <td colspan="7" style="text-align:right; text-transform:uppercase;">GRAND TOTAL:</td>
+                <td style="text-align:right; color:var(--csp-red);" id="regGrandTotalDr">₹ 0.00</td>
+                <td style="text-align:right; color:var(--csp-green);" id="regGrandTotalCr">₹ 0.00</td>
+                
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================
+         VIEW 5: ऑनलाइन मनी मैनेजमेंट (SEPARATE & ISOLATED ENGINE)
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_online_money">
+      <div class="register-top-header-card" style="border-left: 5px solid #6366f1;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h2 style="color:#312e81;">⚡ 5. Online Money Management (UPI Cash In &amp; Cash Out)</h2>
+            <span class="online-banner-badge">Isolated Digital Bank Engine</span>
+          </div>
+          <p>Instant UPI QR Cash Out (scan &amp; dispense cash) and UPI Cash In (cash received &amp; transfer UPI) via Bank Account.</p>
+        </div>
+        <div>
+          <button type="button" class="btn-reg-export" onclick="App.exportOnlineCSV()">
+            <span>📊</span> Export Online CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Online KPIs (Completely separate from Physical Cash Drawer) -->
+      <div class="online-kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="online-kpi-card" style="border-left: 4px solid #6366f1;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:2px;">
+            <div class="kpi-stat-title"><span>🏦</span> Bank Account Balance</div>
+            <button type="button" class="btn-quick-edit" onclick="App.openBankOpeningModal()" title="Edit Opening Bank Balance" style="padding:2px 8px; font-size:0.72rem; border-radius:4px; border:1px solid #c7d2fe; background:#eef2ff; color:#4338ca; cursor:pointer; font-weight:700;">
+              ✏️ Set Opening
+            </button>
+          </div>
+          <div class="kpi-stat-value" style="color:#4338ca;" id="onlineWalletBalanceDisplay">₹ 0.00</div>
+          <div class="kpi-stat-subtext" id="bankAccountSubtextDisplay">
+            Opening: <strong id="dispBankOpeningSub">₹ 0.00</strong> | Net Flow: <strong id="dispBankNetFlowSub">₹ 0.00</strong>
+          </div>
+        </div>
+        <div class="online-kpi-card">
+          <div class="kpi-stat-title"><span>📈</span> Today's UPI Turnover</div>
+          <div class="kpi-stat-value" style="color:#2563eb;" id="onlineTodayTurnoverDisplay">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cumulative volume settled</div>
+        </div>
+        <div class="online-kpi-card">
+          <div class="kpi-stat-title"><span>🔢</span> Total Online Transactions</div>
+          <div class="kpi-stat-value" style="color:#16a34a;" id="onlineTodayCount">0</div>
+          <div class="kpi-stat-subtext">Completed UPI transfers</div>
+        </div>
+      </div>
+
+      <div class="txn-grid-layout">
+        <!-- Digital Payment Entry Form -->
+        <div class="card-box card-pad">
+          <h3 style="font-size:1.05rem; color:var(--csp-navy); margin-bottom:14px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            Process New UPI Cash In / Cash Out
+          </h3>
+
+          <!-- Visual Mode Selector: UPI Cash In vs UPI Cash Out -->
+          <div class="upi-mode-grid">
+            <div class="upi-mode-card active mode-cashin" id="modeCardCashIn" onclick="App.selectUpiMode('UPI_CASH_IN')">
+              <span style="font-size:1.6rem;">📥</span>
+              <div>
+                <strong style="font-size:0.92rem; display:block;">UPI Cash In</strong>
+                <small style="font-size:0.74rem;">Cash Received ➔ Transfer UPI</small>
+              </div>
+            </div>
+            <div class="upi-mode-card" id="modeCardCashOut" onclick="App.selectUpiMode('UPI_CASH_OUT')">
+              <span style="font-size:1.6rem;">📤</span>
+              <div>
+                <strong style="font-size:0.92rem; display:block;">UPI Cash Out</strong>
+                <small style="font-size:0.74rem;">Scan QR ➔ Dispense Cash</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="onlineServiceCategory">Service Category:</label>
+            <select id="onlineServiceCategory" class="form-control" onchange="App.onServiceCategoryChange(this.value)">
+              <option value="UPI Cash In (Cash Received ➔ Transfer UPI)">📥 UPI Cash In (Cash Received ➔ Transfer UPI)</option>
+              <option value="UPI Cash Out (Scan QR ➔ Dispense Cash)">📤 UPI Cash Out (Scan QR ➔ Dispense Cash)</option>
+              <option value="UPI Direct Transfer (Direct VPA Pay)">⚡ UPI Direct Transfer (Direct VPA Pay)</option>
+            </select>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="onlinePayerName">Customer Name:</label>
+              <input type="text" id="onlinePayerName" class="form-control" placeholder="e.g. Suresh Sharma" value="">
+            </div>
+            <div class="form-group">
+              <label for="onlinePayerMobile">Mobile Number:</label>
+              <input type="text" id="onlinePayerMobile" class="form-control" placeholder="10-digit mobile number" value="" maxlength="10">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="onlineUpiId">Customer UPI ID / VPA (Optional):</label>
+            <input type="text" id="onlineUpiId" class="form-control" placeholder="e.g. 9876501234@upi or suresh@sbi" value="">
+          </div>
+
+          <div class="form-group">
+            <label for="onlineBaseAmount" id="onlineBaseAmountLabel">Transaction Amount (₹ Amount):</label>
+            <input type="number" id="onlineBaseAmount" class="form-control" value="0" placeholder="0" min="1" step="10" style="font-size:1.2rem; font-weight:800;" oninput="App.recalculateOnlineEngine()">
+          </div>
+
+          <div class="form-group">
+            <label>Settlement Channel:</label>
+            <div style="display:grid; grid-template-columns: 1fr; margin-top:6px;">
+              <button type="button" class="date-pill-btn active" id="channelUpi" onclick="App.selectOnlineChannel('UPI', this)" style="padding:10px;">
+                <strong>📱 Instant NPCI UPI Network (0% Surcharge / Free)</strong>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Separate Digital Calculation Engine Card -->
+        <div class="summary-side-card">
+          <div class="card-box card-pad" style="border-color:#c7d2fe;">
+            <h4 style="font-size:0.82rem; text-transform:uppercase; color:#4338ca; border-bottom:1.5px dashed #cbd5e1; padding-bottom:8px; margin-bottom:12px;" id="onlineCalcSheetTitle">
+              Digital Settlement Sheet (UPI Cash In)
+            </h4>
+
+            <div class="online-calc-sheet">
+              <div class="online-calc-row">
+                <span id="lblOnlineBase">Transfer Amount (Base):</span>
+                <strong id="dispOnlineBase">₹ 0.00</strong>
+              </div>
+              <div class="online-calc-row" style="border-top:1px dashed #cbd5e1; padding-top:8px; margin-top:4px;">
+                <span id="lblOnlineTotalDebit">Counter Cash Received:</span>
+                <strong style="color:#1e1b4b;" id="dispOnlineTotalDebit">₹ 0.00</strong>
+              </div>
+            </div>
+
+            <div class="online-total-banner">
+              <div style="font-size:0.75rem; text-transform:uppercase; color:#c7d2fe;" id="dispOnlineBannerSub">Instant UPI Settlement</div>
+              <div style="font-size:2rem; font-weight:900; margin:4px 0;" id="dispOnlineNetBig">₹ 0.00</div>
+              <small style="color:#e0e7ff;">Direct Bank Settlement • 100% Free</small>
+            </div>
+
+            <button type="button" class="btn-confirm-action" style="margin-top:14px; background:linear-gradient(135deg, #16a34a 0%, #15803d 100%);" id="btnProcessOnline" onclick="App.processOnlineTransaction()">
+              <span>📥</span> Process UPI Cash In &amp; Print Slip
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Online Transactions Table -->
+      <div class="register-sheet-box">
+        <div class="register-sheet-header-banner" style="background:#f5f3ff;">
+          <h3 style="color:#3730a3;"><span>🌐</span> Online UPI Transactions Ledger</h3>
+          <p>Digital bank settlement record - isolated from BC counter physical drawer</p>
+        </div>
+        <div class="register-table-responsive">
+          <table class="table-csp-register">
+            <thead>
+              <tr>
+                <th>Time / Date</th>
+                <th>Txn ID / UTR</th>
+                <th>Mode</th>
+                <th>Customer Name &amp; Mobile</th>
+                <th>Service Details</th>
+                <th style="text-align:right;">Transfer Amount (₹)</th>
+                <th style="text-align:center;">Slip</th>
+              </tr>
+            </thead>
+            <tbody id="onlineTransactionsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 1: 1. Cash Withdrawal (AEPS / Micro ATM)
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_cash_withdrawal">
+      <div class="register-top-header-card" style="border-left:5px solid var(--csp-red);">
+        <div>
+          <h2><span>📤</span> 1. Cash Withdrawal (AEPS / Micro ATM)</h2>
+          <p>Withdraw cash from customer bank account via Biometric Aadhaar or Debit Card (Counter Cash Out)</p>
+        </div>
+        <span class="badge-service-chip badge-aeps-cash" style="font-size:0.8rem; padding:6px 12px;">
+          Cash Out Module
+        </span>
+      </div>
+
+      <div class="txn-grid-layout">
+        <div class="card-box card-pad">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="withdrawServiceType">Withdrawal Service:</label>
+              <select id="withdrawServiceType" class="form-control">
+                <option value="AEPS Cash Withdrawal">AEPS Cash Withdrawal (Biometric)</option>
+                <option value="Micro ATM Withdrawal">Micro ATM (Debit Card)</option>
+                <option value="Aadhaar Pay Withdrawal">Aadhaar Pay Withdrawal</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="withdrawBank">Customer Bank:</label>
+              <select id="withdrawBank" class="form-control">
+                <option value="State Bank of India">State Bank of India (SBI)</option>
+                <option value="Bank of Baroda">Bank of Baroda (BOB)</option>
+                <option value="Punjab National Bank">Punjab National Bank (PNB)</option>
+                <option value="ICICI Bank">ICICI Bank</option>
+                <option value="Aryavart Bank">Aryavart Bank (RRB)</option>
+                <option value="Canara Bank">Canara Bank</option>
+                <option value="HDFC Bank">HDFC Bank</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="withdrawCustomerName">Customer Name:</label>
+              <input type="text" id="withdrawCustomerName" class="form-control" placeholder="e.g. Ram Kumar" value="">
+            </div>
+            <div class="form-group">
+              <label for="withdrawCustomerMobile">Mobile Number:</label>
+              <input type="text" id="withdrawCustomerMobile" class="form-control" placeholder="10-digit mobile" value="" maxlength="10">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="withdrawMaskedAcc">Account / Aadhaar Number (Masked):</label>
+            <input type="text" id="withdrawMaskedAcc" class="form-control" placeholder="XXXX-XXXX-1234" value="">
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; border-top:1px solid #e2e8f0; padding-top:10px;">
+            <label style="margin:0; font-weight:800; color:var(--csp-navy);">Currency Notes to Dispense (Denominations):</label>
+            <button type="button" class="date-pill-btn" onclick="App.resetDenominations('withdraw')">Reset Notes</button>
+          </div>
+
+          <div class="denom-matrix" id="withdrawDenomContainer"></div>
+        </div>
+
+        <div class="summary-side-card">
+          <div class="big-total-display-box" style="background:linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);">
+            <div class="big-total-title">Total Cash to Dispense (DR)</div>
+            <div class="big-total-num" id="withdrawTotalDisplay">₹ 0.00</div>
+            <div class="big-pieces-pill" id="withdrawPiecesDisplay">0 Notes Total</div>
+          </div>
+
+          <div class="card-box card-pad">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Estimated Agent Commission:</div>
+            <div style="font-size:1.4rem; font-weight:900; color:var(--csp-purple); margin:4px 0;" id="withdrawCommDisplay">+ ₹ 0.00</div>
+            <div style="font-size:0.75rem; color:#64748b;">Credited to BC Wallet automatically</div>
+          </div>
+
+          <button type="button" class="btn-confirm-action btn-withdraw" id="withdrawSubmitBtn" disabled onclick="App.submitCashWithdrawal()">
+            <span>📤</span> Confirm Withdrawal &amp; Print Slip
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 2: 2. Cash Deposit (AEPS / DMT)
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_cash_deposit">
+      <div class="register-top-header-card" style="border-left:5px solid var(--csp-green);">
+        <div>
+          <h2><span>📥</span> 2. Cash Deposit (AEPS / Domestic Money Transfer)</h2>
+          <p>Receive physical cash from customer at counter and deposit into bank account (Counter Cash In)</p>
+        </div>
+        <span class="badge-service-chip badge-aeps-deposit" style="font-size:0.8rem; padding:6px 12px;">
+          Cash In Module
+        </span>
+      </div>
+
+      <div class="txn-grid-layout">
+        <div class="card-box card-pad">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="depositServiceType">Deposit Service:</label>
+              <select id="depositServiceType" class="form-control">
+                <option value="AEPS Cash Deposit">AEPS Cash Deposit (Biometric)</option>
+                <option value="Micro ATM Deposit">Micro ATM Deposit (Card / PIN)</option>
+                <option value="Money Transfer (DMT)">Money Transfer (DMT / Account Transfer)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="depositBank">Beneficiary Bank:</label>
+              <select id="depositBank" class="form-control">
+                <option value="State Bank of India">State Bank of India (SBI)</option>
+                <option value="Bank of Baroda">Bank of Baroda (BOB)</option>
+                <option value="Punjab National Bank">Punjab National Bank (PNB)</option>
+                <option value="ICICI Bank">ICICI Bank</option>
+                <option value="Aryavart Bank">Aryavart Bank (RRB)</option>
+                <option value="Canara Bank">Canara Bank</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label for="depositCustomerName">Customer / Depositor Name:</label>
+              <input type="text" id="depositCustomerName" class="form-control" placeholder="e.g. Mohd. Imran Khan" value="">
+            </div>
+            <div class="form-group">
+              <label for="depositCustomerMobile">Mobile Number:</label>
+              <input type="text" id="depositCustomerMobile" class="form-control" placeholder="10-digit mobile" value="" maxlength="10">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="depositAccountNo">Beneficiary Account / Aadhaar Number:</label>
+            <input type="text" id="depositAccountNo" class="form-control" placeholder="Enter bank account number" value="">
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; border-top:1px solid #e2e8f0; padding-top:10px;">
+            <label style="margin:0; font-weight:800; color:var(--csp-navy);">Currency Notes Received (Denominations):</label>
+            <button type="button" class="date-pill-btn" onclick="App.resetDenominations('deposit')">Reset Notes</button>
+          </div>
+
+          <div class="denom-matrix" id="depositDenomContainer"></div>
+        </div>
+
+        <div class="summary-side-card">
+          <div class="big-total-display-box" style="background:linear-gradient(135deg, #14532d 0%, #15803d 100%);">
+            <div class="big-total-title">Total Cash Received (CR)</div>
+            <div class="big-total-num" id="depositTotalDisplay">₹ 0.00</div>
+            <div class="big-pieces-pill" id="depositPiecesDisplay">0 Notes Total</div>
+          </div>
+
+          <div class="card-box card-pad">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:#64748b; font-weight:700;">Estimated Agent Commission:</div>
+            <div style="font-size:1.4rem; font-weight:900; color:var(--csp-purple); margin:4px 0;" id="depositCommDisplay">+ ₹ 0.00</div>
+            <div style="font-size:0.75rem; color:#64748b;">Counter cash increases; wallet debited</div>
+          </div>
+
+          <button type="button" class="btn-confirm-action" id="depositSubmitBtn" disabled onclick="App.submitCashDeposit()">
+            <span>📥</span> Confirm Deposit &amp; Print Slip
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 3: 3. Cash Denominations & Physical Drawer Ledger
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_note_counter">
+      <div class="register-top-header-card">
+        <div>
+          <h2><span>💵</span> 3. Cash Denominations &amp; Drawer Ledger</h2>
+          <p>Physical currency note counter, manual drawer cash update, and auto-synced cash flow register</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button type="button" class="btn-header-dayclose" onclick="App.openManualCashModal()" style="background:linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); border-color:#818cf8;">
+            <span>➕</span> Add Manual Cash Inflow
+          </button>
+          <button type="button" class="btn-reg-print" onclick="App.openDenomReportModal()" style="background:#0f172a; border-color:#334155; color:#38bdf8;">
+            <span>📋</span> View Denomination Report
+          </button>
+          <button type="button" class="btn-reg-print" onclick="App.printNoteVoucher()">
+            <span>🖨️</span> Print Denomination Voucher
+          </button>
+        </div>
+      </div>
+
+      <div class="txn-grid-layout">
+        <div class="card-box card-pad">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+            <h3 style="font-size:1rem; color:var(--csp-navy);">Physical Notes Count (₹500, ₹200, ₹100, ₹50, ₹20, ₹10)</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-confirm-action" style="width:auto; padding:6px 14px; font-size:0.8rem; background:linear-gradient(135deg, #0284c7 0%, #0369a1 100%); border-color:#38bdf8;" onclick="App.addCounterNotesToCashIn()" title="Add currently counted notes into Drawer Cash & Table">
+                ➕ Add Notes to Drawer Cash (+)
+              </button>
+              <button type="button" class="btn-confirm-action" style="width:auto; padding:6px 14px; font-size:0.8rem; background:linear-gradient(135deg, #15803d 0%, #166534 100%);" onclick="App.saveCashDrawerCount()">
+                💾 Save Drawer Count
+              </button>
+              <button type="button" class="date-pill-btn" onclick="App.resetDenominations('counter')">Reset Counter</button>
+            </div>
+          </div>
+          <div class="denom-matrix" id="counterDenomContainer"></div>
+        </div>
+
+        <div class="summary-side-card">
+          <div class="big-total-display-box">
+            <div class="big-total-title">Total Counted Physical Cash</div>
+            <div class="big-total-num" id="counterTotalDisplay">₹ 0.00</div>
+            <div class="big-pieces-pill" id="counterPiecesDisplay">0 Notes Total</div>
+          </div>
+
+          <div class="card-box card-pad">
+            <div style="font-size:0.75rem; font-weight:700; color:#64748b;">Amount in Words:</div>
+            <div style="font-size:0.95rem; font-weight:800; color:var(--csp-navy); margin:6px 0;" id="counterWordsEn">Zero Rupees Only</div>
+            <div style="font-size:0.85rem; font-weight:700; color:#b45309; border-top:1px dashed #cbd5e1; padding-top:6px;" id="counterWordsHi">शून्य रुपये मात्र</div>
+          </div>
+
+          <div class="card-box card-pad" style="border-left:4px solid #0284c7;">
+            <div style="font-size:0.75rem; text-transform:uppercase; color:#0284c7; font-weight:700;">Live Drawer Reconciliation:</div>
+            <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:0.82rem;">
+              <span>System Expected Cash:</span>
+              <strong id="counterExpectedCashDisp">₹ 0.00</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-top:4px; font-size:0.82rem;">
+              <span>Variance / Difference:</span>
+              <strong id="counterVarianceDisp" style="color:#16a34a;">₹ 0.00 (Matched)</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Auto-Synchronized Denomination Notes Inflow & Outflow Table -->
+      <div class="register-sheet-box" style="margin-top:20px;">
+        <div class="register-sheet-header-banner" style="background:#eff6ff;">
+          <div>
+            <h3 style="color:#1e40af;"><span>📊</span> Notes Inflow &amp; Outflow Summary by Denomination</h3>
+            <p>Live tally of physical currency notes deposited (Cash In) and withdrawn (Cash Out) auto-calculated from transactions</p>
+          </div>
+          <div style="font-size:0.8rem; font-weight:700; color:#1e40af; background:#dbeafe; padding:6px 12px; border-radius:6px;">
+            ⚡ Auto-Synced with Withdrawals &amp; Deposits
+          </div>
+        </div>
+
+        <div class="register-table-responsive" style="margin-top:10px;">
+          <table class="table-csp-register table-denom-summary-clean">
+            <thead>
+              <tr style="background:#0f172a; color:#ffffff;">
+                <th style="padding:10px 12px; text-align:left; width:120px;">Denomination<br><small style="color:#94a3b8; font-weight:600;">(करेंसी नोट)</small></th>
+                <th style="padding:10px 12px; text-align:center; width:150px; background:#1e293b;">Opening Notes<br><small style="color:#94a3b8; font-weight:600;">(सुबह का कैश)</small></th>
+                <th style="padding:10px 12px; text-align:center; width:150px; color:#4ade80; background:#064e3b;">Customer Dep (+)<br><small style="color:#a7f3d0; font-weight:600;">(ग्राहक जमा)</small></th>
+                <th style="padding:10px 12px; text-align:center; width:160px; color:#38bdf8; background:#1e3a8a;">Notes Added (+)<br><small style="color:#bae6fd; font-weight:600;">(नोट जोड़े गए • आवक)</small></th>
+                <th style="padding:10px 12px; text-align:center; width:150px; color:#f87171; background:#7f1d1d;">Customer Wdr (−)<br><small style="color:#fecaca; font-weight:600;">(ग्राहक निकासी)</small></th>
+                <th style="padding:10px 12px; text-align:center; width:170px; background:#0369a1; color:#ffffff;">Counter Physical Count<br><small style="color:#bae6fd; font-weight:600;">(गिना हुआ नोट • लाइव)</small></th>
+              </tr>
+            </thead>
+            <tbody id="denomSummaryTableBody">
+              <!-- Populated dynamically via App.renderDenomSummaryTable() -->
+            </tbody>
+            <tfoot>
+              <tr style="background:#f1f5f9; font-weight:900; border-top:2.5px solid #0f172a;">
+                <td style="padding:10px 12px; font-weight:900; color:#0f172a;">GRAND TOTAL</td>
+                <td style="padding:10px 12px; text-align:center;" id="tfootOpeningCol">0 Notes</td>
+                <td style="padding:10px 12px; text-align:center; color:#16a34a; background:#f0fdf4;" id="tfootDepCol">+0 Notes</td>
+                <td style="padding:10px 12px; text-align:center; color:#2563eb; background:#eff6ff;" id="tfootAddedCol">+0 Notes</td>
+                <td style="padding:10px 12px; text-align:center; color:#dc2626; background:#fef2f2;" id="tfootOutflowCol">−0 Notes</td>
+                <td style="padding:10px 12px; text-align:center; background:#f0f9ff;" id="tfootPhysicalCol">0 Notes</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Live Auto-Synchronized Cash Drawer & Denomination Activity Register -->
+      <div class="register-sheet-box" style="margin-top:20px;">
+        <div class="register-sheet-header-banner" style="background:#f0fdf4;">
+          <div>
+            <h3 style="color:#166534;"><span>💵</span> Physical Cash Drawer &amp; Denomination Activity Register</h3>
+            <p>Real-time synchronized history of Morning Opening Cash, Customer Deposits (+), Customer Withdrawals (−), and Verified Drawer Counts</p>
+          </div>
+          <button type="button" class="btn-reg-export" onclick="App.exportDrawerCSV()">
+            <span>📊</span> Export Drawer CSV
+          </button>
+        </div>
+
+        <div class="register-table-responsive">
+          <table class="table-csp-register">
+            <thead>
+              <tr>
+                <th style="width:30px;">#</th>
+                <th>Time &amp; Date</th>
+                <th>Activity / Operation</th>
+                <th>Description / Customer</th>
+                <th>Notes Breakdown</th>
+                <th style="text-align:right;">Cash In (+)</th>
+                <th style="text-align:right;">Cash Out (−)</th>
+                <th style="text-align:right;">Drawer Balance (₹)</th>
+                <th style="text-align:center;">Voucher</th>
+              </tr>
+            </thead>
+            <tbody id="drawerLedgerTableBody">
+              <!-- Dynamically populated from live drawer history -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================
+         VIEW 6: 6. Day Open & Close (Cash Reconciliation)
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_day_open_close">
+      <div class="register-top-header-card">
+        <div>
+          <h2><span>⚖️</span> 6. Day Open &amp; Close (Cash Reconciliation Tally)</h2>
+          <p>Morning cash opening, closing reconciliation, and live drawer tally balance</p>
+        </div>
+        <button type="button" class="btn-header-dayclose" onclick="App.recalculateDayTally()">
+          🔄 Re-Calculate Tally
+        </button>
+      </div>
+
+      <!-- Live Reconciliation Tally Bar -->
+      <div class="kpi-cards-grid" style="grid-template-columns: repeat(5, 1fr);">
+        <div class="kpi-stat-card card-count">
+          <div class="kpi-stat-title">Morning Opening Cash</div>
+          <div class="kpi-stat-value" id="tallyDayOpeningDisp">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Day start drawer balance</div>
+        </div>
+        <div class="kpi-stat-card card-cashin">
+          <div class="kpi-stat-title">Total Cash Deposits (+)</div>
+          <div class="kpi-stat-value" id="tallyDepositsDisp">+ ₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cash inflow received</div>
+        </div>
+        <div class="kpi-stat-card card-cashout">
+          <div class="kpi-stat-title">Total Cash Withdrawals (−)</div>
+          <div class="kpi-stat-value" id="tallyWithdrawalsDisp">− ₹ 0.00</div>
+          <div class="kpi-stat-subtext">Cash outflow dispensed</div>
+        </div>
+        <div class="kpi-stat-card" style="background:#e0e7ff; border-color:#c7d2fe;">
+          <div class="kpi-stat-title" style="color:#3730a3;">Expected Closing Cash</div>
+          <div class="kpi-stat-value" style="color:#1e1b4b;" id="tallyExpectedDisp">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Current theoretical drawer</div>
+        </div>
+        <div class="kpi-stat-card" id="tallyVarianceCard" style="background:#f0fdf4; border-color:#86efac;">
+          <div class="kpi-stat-title">Drawer Tally Status</div>
+          <div class="kpi-stat-value" style="font-size:1.3rem; color:#16a34a;" id="tallyVarianceText">Balanced</div>
+          <div class="kpi-stat-subtext" id="tallyVarianceAmt">Variance: ₹ 0.00</div>
+        </div>
+      </div>
+
+      <!-- Cash, BC Wallet & Bank Account Opening Setup -->
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:20px;">
+        <!-- Cash Opening Setting -->
+        <div class="card-box card-pad" style="border-top:3px solid #16a34a;">
+          <h3 style="font-size:1rem; color:var(--csp-navy); margin-bottom:8px;">🌅 Morning Cash Opening (Cash In Hand)</h3>
+          <p style="font-size:0.8rem; color:#64748b; margin-bottom:12px;">Physical currency in counter drawer at the start of the day:</p>
+          <div style="display:flex; gap:10px;">
+            <input type="number" id="inpCashOpeningBal" class="form-control" style="font-size:1.1rem; font-weight:800;" placeholder="0">
+            <button type="button" class="btn-confirm-action" style="width:auto; padding:8px 18px; background:linear-gradient(135deg, #15803d 0%, #166534 100%);" onclick="App.saveCashOpeningBalance()">
+              💾 Save
+            </button>
+          </div>
+        </div>
+
+        <!-- BC Wallet Setting -->
+        <div class="card-box card-pad" style="border-top:3px solid #0284c7;">
+          <h3 style="font-size:1rem; color:var(--csp-navy); margin-bottom:8px;">🌐 BC Portal Wallet Opening Balance</h3>
+          <p style="font-size:0.8rem; color:#64748b; margin-bottom:8px;">Base opening balance in bank BC kiosk portal:</p>
+          <div style="display:flex; gap:10px; margin-bottom:10px;">
+            <input type="number" id="inpBcWalletBal" class="form-control" style="font-size:1.1rem; font-weight:800;" placeholder="0">
+            <button type="button" class="btn-confirm-action" style="width:auto; padding:8px 18px;" onclick="App.saveBcWalletBalance()">
+              💾 Save
+            </button>
+          </div>
+          <div style="background:#eff6ff; border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; margin-bottom:8px;">
+            <span>Live Current BC Wallet:</span>
+            <strong id="dispLiveBcWallet" style="color:#0284c7; font-size:0.95rem;">₹ 0.00</strong>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="date-pill-btn" onclick="App.openWalletTransferModal('IN')" style="flex:1; background:#16a34a; color:#fff; border-color:#16a34a; font-weight:700;">+ Cash In to Wallet</button>
+            <button type="button" class="date-pill-btn" onclick="App.openWalletTransferModal('OUT')" style="flex:1; background:#dc2626; color:#fff; border-color:#dc2626; font-weight:700;">− Cash Out from Wallet</button>
+          </div>
+        </div>
+
+        <!-- Bank Account Opening Setting -->
+        <div class="card-box card-pad" style="border-top:3px solid #6366f1;">
+          <h3 style="font-size:1rem; color:var(--csp-navy); margin-bottom:8px;">🏦 Bank Account Opening Balance</h3>
+          <p style="font-size:0.8rem; color:#64748b; margin-bottom:12px;">Morning balance in UPI QR / settlement linked bank account:</p>
+          <div style="display:flex; gap:10px;">
+            <input type="number" id="inpBankOpeningBal" class="form-control" style="font-size:1.1rem; font-weight:800;" placeholder="0">
+            <button type="button" class="btn-confirm-action" style="width:auto; padding:8px 18px; background:linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);" onclick="App.saveBankOpeningBalance()">
+              💾 Save
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  
+    <!-- ========================================================
+         VIEW 7: 7. KHATABOOK (CUSTOMER CREDIT / UDHAAR LEDGER)
+         ======================================================== -->
+    <section class="kiosk-view-section" id="view_khatabook">
+      <div class="register-top-header-card" style="border-left:5px solid #4f46e5;">
+        <div>
+          <h2><span>📖</span> 7. Khatabook (Customer Ledger &amp; Udhaar Khata)</h2>
+          <p>Independent customer credit &amp; debit ledger, daily udhaar tracking, and payment reminders (Isolated from BC Drawer)</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button type="button" class="btn-header-dayclose" onclick="App.openAddKhataCustomerModal()" style="background:linear-gradient(135deg, #4f46e5 0%, #4338ca 100%); border-color:#818cf8;">
+            <span>➕</span> Add New Customer
+          </button>
+          <button type="button" class="btn-reg-export" onclick="App.exportKhataCSV()">
+            <span>📊</span> Export Khatabook CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Khatabook Top KPI Stat Cards -->
+      <div class="kpi-cards-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom:16px;">
+        <div class="kpi-stat-card card-cashout">
+          <div class="kpi-stat-title">Total You'll Get (Aapko Lene Hain)</div>
+          <div class="kpi-stat-value" id="khataTotalYoullGetDisp" style="color:#dc2626;">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Total active customer udhaar / credit</div>
+        </div>
+        <div class="kpi-stat-card card-cashin">
+          <div class="kpi-stat-title">Total You'll Give (Aapko Dene Hain)</div>
+          <div class="kpi-stat-value" id="khataTotalYoullGiveDisp" style="color:#16a34a;">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Customer advance / payable balances</div>
+        </div>
+        <div class="kpi-stat-card card-count">
+          <div class="kpi-stat-title">Net Outstanding Balance</div>
+          <div class="kpi-stat-value" id="khataNetOutstandingDisp" style="color:#1e1b4b;">₹ 0.00</div>
+          <div class="kpi-stat-subtext">Net receivable / payable in ledger</div>
+        </div>
+        <div class="kpi-stat-card card-comm">
+          <div class="kpi-stat-title">Active Khata Customers</div>
+          <div class="kpi-stat-value" id="khataTotalCustomersDisp" style="color:#0284c7;">0</div>
+          <div class="kpi-stat-subtext">Total registered customer accounts</div>
+        </div>
+      </div>
+
+      <!-- Khatabook 2-Column Split: Customer Directory + Active Passbook -->
+      <div class="khatabook-grid">
+        <!-- Left Column: Customer Directory -->
+        <div class="khata-sidebar">
+          <div class="khata-sidebar-head">
+            <input type="text" id="khataCustomerSearchInput" class="khata-search-input" placeholder="Search by name or mobile..." oninput="App.onKhataSearch(this.value)">
+            <div class="khata-filter-row">
+              <button type="button" class="khata-filter-btn active" id="filterKhataAll" onclick="App.setKhataFilter('ALL', this)">All Customers</button>
+              <button type="button" class="khata-filter-btn" id="filterKhataGet" onclick="App.setKhataFilter('GET', this)">You'll Get</button>
+              <button type="button" class="khata-filter-btn" id="filterKhataGive" onclick="App.setKhataFilter('GIVE', this)">You'll Give</button>
+              <button type="button" class="khata-filter-btn" id="filterKhataSettled" onclick="App.setKhataFilter('SETTLED', this)">Settled</button>
+            </div>
+          </div>
+
+          <div class="khata-customer-list" id="khataCustomerListContainer">
+            <!-- Populated dynamically via App.renderKhataCustomerList() -->
+          </div>
+        </div>
+
+        <!-- Right Column: Customer Details & Passbook -->
+        <div class="khata-detail-panel" id="khataCustomerDetailContainer">
+          <!-- Populated dynamically via App.renderKhataCustomerDetail() -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+  </div> <!-- end kioskAppWrapper -->
+
+  
+
+  <!-- ========================================================
+       MODALS: SETTINGS, RECEIPT, BANK OPENING, MANUAL CASH
+       ======================================================== -->
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop-wrap" id="settingsModal">
+    <div class="modal-box-window">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
+        <h3 style="color:var(--csp-navy); font-size:1.15rem; display:flex; align-items:center; gap:8px;">
+          <span>⚙️</span> CSP Kiosk Profile &amp; Settings
+        </h3>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeSettingsModal()">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label for="setKioskName">Kiosk / CSP Center Name:</label>
+        <input type="text" id="setKioskName" class="form-control" value="Maa Vaishno Digital Seva & Bank CSP Point">
+      </div>
+
+      <div class="form-group">
+        <label for="setKoCode">Agent KO Code:</label>
+        <input type="text" id="setKoCode" class="form-control" value="KO3910842">
+      </div>
+
+      <div class="form-group">
+        <label for="setOperatorName">Operator Name:</label>
+        <input type="text" id="setOperatorName" class="form-control" value="Ramesh Kumar Verma">
+      </div>
+
+      <div class="form-group">
+        <label for="setBranchName">Link Branch Name &amp; IFSC:</label>
+        <input type="text" id="setBranchName" class="form-control" value="Civil Lines Kanpur Branch (SBIN0000123)">
+      </div>
+
+      <div class="form-group">
+        <label for="setBcPartner">Corporate BC Partner:</label>
+        <input type="text" id="setBcPartner" class="form-control" value="CSC e-Governance Services India Ltd.">
+      </div>
+
+      <div class="form-group">
+        <label for="setOperatorPin">Operator Login PIN / Password:</label>
+        <input type="password" id="setOperatorPin" class="form-control" placeholder="Default PIN: 1234">
+      </div>
+
+      <!-- Backup, Restore & Reset Section -->
+      <div style="margin-top:20px; padding-top:16px; border-top:1.5px dashed #cbd5e1;">
+        <h4 style="font-size:0.92rem; color:var(--csp-navy); margin-bottom:6px; display:flex; align-items:center; gap:6px;">
+          <span>📦</span> Data Backup, Restore &amp; Reset
+        </h4>
+        <p style="font-size:0.75rem; color:#64748b; margin-bottom:12px;">
+          Safeguard your shop's transactions, customer records, and ledger with 1-click backup.
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-confirm-action" style="background:#0284c7; font-size:0.78rem; padding:8px 14px; width:auto;" onclick="App.exportFullBackup()">
+            <span>📥</span> Download Full Backup (JSON)
+          </button>
+          <label class="date-pill-btn" style="background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer; font-size:0.78rem; padding:8px 14px; display:inline-flex; align-items:center; gap:5px;">
+            <span>📤</span> Restore from Backup
+            <input type="file" id="backupFileInput" accept=".json" style="display:none;" onchange="App.importBackup(this)">
+          </label>
+          <button type="button" class="date-pill-btn" style="color:#dc2626; border-color:#fca5a5; font-size:0.78rem; padding:8px 14px;" onclick="App.resetToFresh()">
+            <span>🧹</span> Clear Demo Data (Start Fresh)
+          </button>
+        </div>
+      </div>
+
+      <!-- Keyboard Shortcuts Quick Guide -->
+      <div style="margin-top:16px; padding:10px 14px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:0.75rem; color:#475569;">
+        <strong>⌨️ Fast Keyboard Shortcuts:</strong><br>
+        <span style="display:inline-block; margin-top:4px;">
+          <code>Alt + 1</code> Withdrawal • <code>Alt + 2</code> Deposit • <code>Alt + 3</code> Denomination • <code>Alt + 4</code> Register • <code>Alt + 5</code> UPI • <code>Alt + 6</code> Day Close • <code>Alt + 7</code> Khata • <code>Alt + L</code> Logout • <code>Esc</code> Close Dialog
+        </span>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:20px;">
+        <button type="button" class="btn-confirm-action" style="flex:1;" onclick="App.saveSettings()">
+          💾 Save Settings
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeSettingsModal()">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- THERMAL RECEIPT MODAL -->
+  <div class="modal-backdrop-wrap" id="receiptModal">
+    <div class="modal-box-window slip-thermal-receipt">
+      <div id="receiptContent"></div>
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button type="button" class="btn-confirm-action" style="flex:1; padding:8px;" onclick="window.print()">🖨️ Print Receipt Slip</button>
+        <button type="button" class="date-pill-btn" style="padding:8px 16px;" onclick="App.closeReceiptModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BANK OPENING MODAL -->
+  <div class="modal-backdrop-wrap" id="bankOpeningModal">
+    <div class="modal-box-window" style="max-width: 440px;">
+      <div class="modal-header-bar" style="background:#f5f3ff;">
+        <h3 style="font-size:1.05rem; color:#3730a3;">🏦 Set Bank Account Opening Balance</h3>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeBankOpeningModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <div class="form-group">
+          <label for="modalInpBankOpening">Morning Bank Account Balance (₹):</label>
+          <input type="number" id="modalInpBankOpening" class="form-control" style="font-size:1.25rem; font-weight:900; color:#3730a3;" placeholder="0">
+          <small style="color:#64748b; margin-top:4px; display:block;">Enter opening balance in your UPI QR / settlement linked bank account at morning.</small>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; margin-top:12px; font-size:0.8rem; color:#475569;">
+          <div>Linked Bank: <strong>State Bank of India (SBIN0000123)</strong></div>
+          <div>Account Type: <strong>CSP Settlement Current A/c (UPI Linked)</strong></div>
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-confirm-action" style="background:linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);" onclick="App.saveBankOpeningFromModal()">
+          💾 Save Opening Balance
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeBankOpeningModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MANUAL CASH IN MODAL (WITH NOTE DENOMINATIONS) -->
+  <div class="modal-backdrop-wrap" id="manualCashModal">
+    <div class="modal-box-window" style="max-width: 520px;">
+      <div class="modal-header-bar" style="background:#f0fdf4;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#166534; margin-bottom:2px;">➕ Add Manual Cash &amp; Note Denominations</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Select physical notes to add into counter cash drawer</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeManualCashModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <!-- Denomination Matrix in Modal -->
+        <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:0.8rem; font-weight:800; color:#166534; text-transform:uppercase;">Physical Notes Count:</span>
+            <button type="button" class="date-pill-btn" style="padding:2px 8px; font-size:0.72rem;" onclick="App.resetDenominations('manual')">Reset Notes</button>
+          </div>
+          <div class="denom-matrix" id="manualDenomContainer" style="gap:6px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; font-size:0.85rem;">
+            <span id="modalManualCashPieces" style="font-weight:700; color:#64748b;">0 Notes Total</span>
+            <span style="font-weight:900; color:#166534; font-size:1.1rem;" id="modalManualCashTotalDisp">₹ 0.00</span>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="modalManualCashAmt">Total Cash Amount to Add (₹):</label>
+          <input type="number" id="modalManualCashAmt" class="form-control" oninput="App.onManualCashAmountInput(this.value)" style="font-size:1.2rem; font-weight:900; color:#166534;" placeholder="0" min="10" step="10">
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="modalManualCashReason">Source / Purpose / Reason:</label>
+          <select id="modalManualCashReason" class="form-control">
+            <option value="Cash Brought from Bank ATM">Cash Brought from Bank ATM</option>
+            <option value="Cash from Link / Main Branch">Cash from Link / Main Branch</option>
+            <option value="Operator Drawer Cash Addition">Operator Drawer Cash Addition</option>
+            <option value="Opening Balance Adjustment">Opening Balance Adjustment</option>
+            <option value="Other Manual Inflow">Other Manual Inflow</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="modalManualCashRemark">Remarks / Note (Optional):</label>
+          <input type="text" id="modalManualCashRemark" class="form-control" placeholder="e.g. ATM withdrawal slip #40291">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-confirm-action" style="background:linear-gradient(135deg, #15803d 0%, #166534 100%);" onclick="App.saveManualCashIn()">
+          💾 Save Cash &amp; Update Drawer
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeManualCashModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DENOMINATION VAULT & NOTES AUDIT REPORT MODAL -->
+  <div class="modal-backdrop-wrap" id="denomReportModal">
+    <div class="modal-box-window" style="max-width: 680px;">
+      <div class="modal-header-bar" style="background:#eff6ff;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#1e40af; margin-bottom:2px;">🖨️ Daily Cash Denomination &amp; Vault Audit Report</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Official physical currency inventory report for State Bank of India CSP</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeDenomReportModal()">✕</button>
+      </div>
+      <div class="modal-body-area" id="denomReportPrintArea" style="max-height:75vh; overflow-y:auto; padding:16px;">
+        <!-- Dynamically generated official bank report slip -->
+      </div>
+      <div class="modal-footer-bar" style="display:flex; justify-content:space-between;">
+        <button type="button" class="btn-confirm-action" style="background:var(--csp-navy); width:auto; padding:8px 20px;" onclick="window.print()">
+          🖨️ Print Report Slip
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeDenomReportModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BC WALLET TRANSFER MODAL (INTERLINKED CASH IN / CASH OUT) -->
+  <div class="modal-backdrop-wrap" id="walletTransferModal">
+    <div class="modal-box-window" style="max-width: 490px;">
+      <div class="modal-header-bar" id="walletModalHeader" style="background:#eff6ff;">
+        <div>
+          <h3 id="walletModalTitle" style="font-size:1.05rem; color:#1e40af; margin-bottom:2px;">🌐 BC Wallet Transfer</h3>
+          <p id="walletModalSubtitle" style="font-size:0.75rem; color:#64748b; margin:0;">Interlinked settlement with counter Cash In Hand</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeWalletTransferModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <!-- Live Interlinked Math Banner -->
+        <div id="walletModalExplainer" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px; font-size:0.8rem; margin-bottom:14px; line-height:1.4;">
+          <!-- Dynamically filled -->
+        </div>
+
+        <!-- Live Balances Bar -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+          <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:6px; padding:8px 10px; text-align:center;">
+            <div style="font-size:0.68rem; font-weight:700; color:#166534; text-transform:uppercase;">Cash In Hand (Drawer)</div>
+            <div id="modalDispCurCash" style="font-size:1.1rem; font-weight:900; color:#166534; margin:2px 0;">₹ 0.00</div>
+            <div id="modalDispNextCash" style="font-size:0.72rem; color:#475569; font-weight:600;">After: ₹ 0.00</div>
+          </div>
+          <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:6px; padding:8px 10px; text-align:center;">
+            <div style="font-size:0.68rem; font-weight:700; color:#1e40af; text-transform:uppercase;">BC Portal Wallet</div>
+            <div id="modalDispCurWallet" style="font-size:1.1rem; font-weight:900; color:#1e40af; margin:2px 0;">₹ 0.00</div>
+            <div id="modalDispNextWallet" style="font-size:0.72rem; color:#475569; font-weight:600;">After: ₹ 0.00</div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="modalWalletAmt" id="modalWalletAmtLabel">Transfer Amount (₹):</label>
+          <input type="number" id="modalWalletAmt" class="form-control" style="font-size:1.3rem; font-weight:900; color:var(--csp-navy);" placeholder="5000" min="10" step="10" oninput="App.onWalletModalAmountChange(this.value)">
+        </div>
+
+        <!-- Quick Presets -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
+          <button type="button" class="date-pill-btn" onclick="App.setWalletModalPreset(1000)">+₹1,000</button>
+          <button type="button" class="date-pill-btn" onclick="App.setWalletModalPreset(2000)">+₹2,000</button>
+          <button type="button" class="date-pill-btn" onclick="App.setWalletModalPreset(5000)">+₹5,000</button>
+          <button type="button" class="date-pill-btn" onclick="App.setWalletModalPreset(10000)">+₹10,000</button>
+          <button type="button" class="date-pill-btn" onclick="App.setWalletModalPreset(20000)">+₹20,000</button>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="modalWalletReason">Transfer Reason / Category:</label>
+          <select id="modalWalletReason" class="form-control">
+            <option value="Drawer Cash to BC Wallet Load">Drawer Cash to BC Wallet Load</option>
+            <option value="BC Portal Settlement Cash Draw">BC Portal Settlement Cash Draw</option>
+            <option value="Branch Cash Recharge">Branch Cash Recharge</option>
+            <option value="Inter-Account Balancing">Inter-Account Balancing</option>
+            <option value="Other Wallet Transfer">Other Wallet Transfer</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="modalWalletRemark">Optional Remarks / Ref No:</label>
+          <input type="text" id="modalWalletRemark" class="form-control" placeholder="e.g. Portal recharge ref #8821">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" id="btnConfirmWalletTransfer" class="btn-confirm-action" onclick="App.saveWalletTransfer()">
+          Confirm Transfer
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeWalletTransferModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-msg-container" id="toastBox"></div>
+
+  <script src="app.js"></script>
+
+  <!-- ========================================================
+       KHATABOOK MODALS: ADD CUSTOMER, ADD ENTRY, REMINDER, STATEMENT
+       ======================================================== -->
+  <!-- ADD KHATA CUSTOMER MODAL -->
+  <div class="modal-backdrop-wrap" id="addKhataCustomerModal">
+    <div class="modal-box-window" style="max-width: 480px;">
+      <div class="modal-header-bar" style="background:#eef2ff;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#3730a3; margin-bottom:2px;">➕ Add New Customer to Khatabook</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Create dedicated credit/debit udhaar ledger account</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeAddKhataCustomerModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="newKhataName">Customer Full Name: <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="newKhataName" class="form-control" placeholder="e.g. Ramesh Sharma" required>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="newKhataMobile">Mobile Number (10 Digits): <span style="color:#dc2626;">*</span></label>
+          <input type="tel" id="newKhataMobile" class="form-control" placeholder="e.g. 9876543210" maxlength="10">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="newKhataCategory">Customer Category / Type:</label>
+          <select id="newKhataCategory" class="form-control">
+            <option value="Customer">General Customer</option>
+            <option value="Merchant">Merchant / Local Shopkeeper</option>
+            <option value="Friend">Friend / Relative</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div class="form-group">
+            <label for="newKhataOpenBal">Opening Balance (₹):</label>
+            <input type="number" id="newKhataOpenBal" class="form-control" placeholder="0" min="0">
+          </div>
+          <div class="form-group">
+            <label for="newKhataOpenType">Balance Type:</label>
+            <select id="newKhataOpenType" class="form-control">
+              <option value="GET">You'll Get (Udhaar / Receivable)</option>
+              <option value="GIVE">You'll Give (Advance / Payable)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="newKhataAddress">Address / Notes (Optional):</label>
+          <input type="text" id="newKhataAddress" class="form-control" placeholder="e.g. Civil Lines, Near Mandir">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-confirm-action" style="background:linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);" onclick="App.saveNewKhataCustomer()">
+          💾 Save Customer
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeAddKhataCustomerModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD KHATA ENTRY (YOU GAVE / YOU GOT) MODAL -->
+  <div class="modal-backdrop-wrap" id="addKhataEntryModal">
+    <div class="modal-box-window" style="max-width: 500px;">
+      <div class="modal-header-bar" id="khataEntryModalHeader" style="background:#fee2e2;">
+        <div>
+          <h3 id="khataEntryModalTitle" style="font-size:1.05rem; color:#dc2626; margin-bottom:2px;">🔴 Add Entry for Customer</h3>
+          <p id="khataEntryModalSub" style="font-size:0.75rem; color:#64748b; margin:0;">Record credit or payment transaction</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeAddKhataEntryModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <!-- Segmented Type Selector -->
+        <div class="khata-type-toggle">
+          <button type="button" class="khata-type-btn type-gave active" id="btnToggleGave" onclick="App.setKhataEntryType('GAVE')">
+            🔴 You Gave ₹ (Maine Diye)
+          </button>
+          <button type="button" class="khata-type-btn type-got" id="btnToggleGot" onclick="App.setKhataEntryType('GOT')">
+            🟢 You Got ₹ (Mujhe Mile)
+          </button>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="khataEntryAmt">Amount (₹): <span style="color:#dc2626;">*</span></label>
+          <input type="number" id="khataEntryAmt" class="form-control" style="font-size:1.3rem; font-weight:900;" placeholder="0" min="1" step="1">
+          <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+            <button type="button" class="date-pill-btn" onclick="App.addPresetKhataAmt(100)">+₹100</button>
+            <button type="button" class="date-pill-btn" onclick="App.addPresetKhataAmt(500)">+₹500</button>
+            <button type="button" class="date-pill-btn" onclick="App.addPresetKhataAmt(1000)">+₹1,000</button>
+            <button type="button" class="date-pill-btn" onclick="App.addPresetKhataAmt(2000)">+₹2,000</button>
+            <button type="button" class="date-pill-btn" onclick="App.addPresetKhataAmt(5000)">+₹5,000</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:10px;">
+          <div class="form-group">
+            <label for="khataEntryDate">Date:</label>
+            <input type="date" id="khataEntryDate" class="form-control">
+          </div>
+          <div class="form-group">
+            <label for="khataEntryMode">Payment Mode:</label>
+            <select id="khataEntryMode" class="form-control">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI / QR Code</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Other">Other Adjustment</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="khataEntryDesc">Description / Purpose / Item:</label>
+          <input type="text" id="khataEntryDesc" class="form-control" placeholder="e.g. AEPS Cash withdrawal udhaar, Part payment">
+        </div>
+
+        <div class="form-group">
+          <label for="khataEntryRef">Bill / Slip / Reference No (Optional):</label>
+          <input type="text" id="khataEntryRef" class="form-control" placeholder="e.g. Bill #102, Slip #889">
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-confirm-action" id="btnSaveKhataEntry" style="background:linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);" onclick="App.saveKhataEntry()">
+          💾 Save Entry
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeAddKhataEntryModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KHATABOOK WHATSAPP & SMS REMINDER MODAL -->
+  <div class="modal-backdrop-wrap" id="khataReminderModal">
+    <div class="modal-box-window" style="max-width: 500px;">
+      <div class="modal-header-bar" style="background:#dcfce7;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#166534; margin-bottom:2px;">💬 Customer Payment Reminder</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Send friendly payment reminder on WhatsApp or SMS</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeKhataReminderModal()">✕</button>
+      </div>
+      <div class="modal-body-area">
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+          <div style="font-size:0.75rem; font-weight:700; color:#64748b; margin-bottom:6px;">MESSAGE PREVIEW:</div>
+          <div id="khataReminderTextPreview" style="font-size:0.88rem; line-height:1.5; color:#0f172a; white-space:pre-wrap; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px; font-family:monospace;">
+            <!-- Generated dynamically -->
+          </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="button" class="btn-khata-reminder" style="flex:1; justify-content:center; padding:10px;" onclick="App.openWhatsAppReminder()">
+            <span>💬</span> Open WhatsApp
+          </button>
+          <button type="button" class="btn-khata-sec" style="flex:1; justify-content:center; padding:10px;" onclick="App.copyReminderText()">
+            <span>📋</span> Copy Text
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="date-pill-btn" onclick="App.closeKhataReminderModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KHATABOOK CUSTOMER PASSBOOK STATEMENT MODAL -->
+  <div class="modal-backdrop-wrap" id="khataStatementModal">
+    <div class="modal-box-window" style="max-width: 760px; max-height:90vh; overflow-y:auto;">
+      <div class="modal-header-bar" style="background:#f1f5f9;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#1e1b4b; margin-bottom:2px;">🖨️ Customer Khata Passbook &amp; Account Statement</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Official printable debit/credit statement with seal &amp; signatures</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeKhataStatementModal()">✕</button>
+      </div>
+      <div class="modal-body-area" id="khataStatementPrintArea" style="padding:20px;">
+        <!-- Populated dynamically via App.printKhataStatement() -->
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="btn-confirm-action" style="background:#0f172a; color:#ffffff;" onclick="window.print()">
+          <span>🖨️</span> Print Passbook Statement
+        </button>
+        <button type="button" class="date-pill-btn" onclick="App.closeKhataStatementModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELPDESK & PIN RESET MODAL -->
+  <div class="modal-backdrop-wrap" id="loginHelpModal">
+    <div class="modal-box-window" style="max-width: 480px;">
+      <div class="modal-header-bar" style="background:#eff6ff;">
+        <div>
+          <h3 style="font-size:1.05rem; color:#1e40af; margin-bottom:2px;">📞 SBI Kiosk Helpdesk &amp; Support</h3>
+          <p style="font-size:0.75rem; color:#64748b; margin:0;">Operator Support &amp; Terminal Verification</p>
+        </div>
+        <button type="button" class="btn-header-settings" style="color:var(--csp-navy); border-color:#cbd5e1;" onclick="App.closeHelpdeskModal()">✕</button>
+      </div>
+      <div class="modal-body-area" style="padding:18px;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:12px;">
+          <div style="font-size:0.85rem; font-weight:800; color:#0f172a; margin-bottom:4px;">Default Portal Login Credentials:</div>
+          <div style="font-size:0.82rem; color:#475569;">• KO ID: <strong id="helpKoDisplay">KO3910842</strong></div>
+          <div style="font-size:0.82rem; color:#475569;">• Default PIN: <strong>1234</strong> (or <strong>admin123</strong>)</div>
+        </div>
+        <div style="font-size:0.82rem; color:#334155; line-height:1.5;">
+          If your operator account is locked or you forgot your password:
+          <ul style="margin:6px 0 10px 18px; padding:0;">
+            <li>Contact your SBI Link Branch: <strong>Civil Lines Kanpur (SBIN0000123)</strong></li>
+            <li>CSC BC Helpdesk Toll-Free: <strong>1800 11 2211</strong> / <strong>1800 425 3800</strong></li>
+            <li>Email: <strong>support.fimm@sbi.co.in</strong></li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer-bar">
+        <button type="button" class="date-pill-btn" onclick="App.closeHelpdeskModal()">Got it, Close</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

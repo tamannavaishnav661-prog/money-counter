@@ -1,0 +1,17 @@
+{
+  "name": "POS Banking & Kiosk Portal",
+  "short_name": "POS Kiosk",
+  "description": "Smart Bank CSP & BC Point Counter POS Web Application",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#002d62",
+  "theme_color": "#002d62",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

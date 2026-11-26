@@ -1,0 +1,39 @@
+{
+  "username": "operator",
+  "cashOpening": 0,
+  "bcWalletOpening": 0,
+  "bcWalletBal": 0,
+  "bankOpening": 0,
+  "onlineWalletBal": 0,
+  "openingDenoms": {
+    "500": 0,
+    "200": 0,
+    "100": 0,
+    "50": 0,
+    "20": 0,
+    "10": 0
+  },
+  "counterDenoms": {
+    "500": 0,
+    "200": 0,
+    "100": 0,
+    "50": 0,
+    "20": 0,
+    "10": 0
+  },
+  "bcTxns": [],
+  "drawerLogs": [],
+  "onlineTxns": [],
+  "walletTransfers": [],
+  "khataCustomers": [],
+  "khataEntries": [],
+  "settings": {
+    "kioskName": "Digital Banking Point",
+    "koCode": "KO3910842",
+    "operatorName": "Main Operator",
+    "branchName": "Civil Lines Branch",
+    "bcPartner": "CSC e-Governance Services India Ltd.",
+    "operatorPin": "1234"
+  },
+  "lastSaved": 1795686521.3580844
+}
