@@ -950,6 +950,17 @@ const App = {
     }
     this.recalcNoteCounter();
 
+    // Reset and load opening denomination counters for this user
+    const savedOpening = Storage.getOpeningDenominations();
+    if (savedOpening) {
+      for (const [d, count] of Object.entries(savedOpening)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+    }
+    this.recalcOpeningCash();
+
     // Recalculate balances & re-render all modules
     this.updateHeaderBalances();
     this.renderDailyRegister();
@@ -1137,6 +1148,43 @@ const App = {
     }
   },
 
+  switchDenomSection(sec) {
+    AudioSynth.play(600, 0.03);
+    const secOpening = document.getElementById('denomSectionOpening');
+    const secCounter = document.getElementById('denomSectionCounter');
+    const btnOpening = document.getElementById('tabBtnDenomOpening');
+    const btnCounter = document.getElementById('tabBtnDenomCounter');
+    if (sec === 'opening') {
+      if (secOpening) secOpening.style.display = 'grid';
+      if (secCounter) secCounter.style.display = 'none';
+      if (btnOpening) {
+        btnOpening.style.borderColor = '#16a34a';
+        btnOpening.style.background = '#f0fdf4';
+        btnOpening.style.color = '#166534';
+      }
+      if (btnCounter) {
+        btnCounter.style.borderColor = '#cbd5e1';
+        btnCounter.style.background = '#ffffff';
+        btnCounter.style.color = '#64748b';
+      }
+      this.recalcOpeningCash();
+    } else {
+      if (secOpening) secOpening.style.display = 'none';
+      if (secCounter) secCounter.style.display = 'grid';
+      if (btnOpening) {
+        btnOpening.style.borderColor = '#cbd5e1';
+        btnOpening.style.background = '#ffffff';
+        btnOpening.style.color = '#64748b';
+      }
+      if (btnCounter) {
+        btnCounter.style.borderColor = '#0284c7';
+        btnCounter.style.background = '#eff6ff';
+        btnCounter.style.color = '#0284c7';
+      }
+      this.recalcNoteCounter();
+    }
+  },
+
   // Calculate live interlinked balances
   updateHeaderBalances() {
     const cashOpening = Storage.getCashOpening();
@@ -1302,14 +1350,9 @@ const App = {
 
   openOpeningCashModal() {
     AudioSynth.play(550, 0.04);
-    const m = document.getElementById('openingCashModal');
-    if (!m) return;
-    for (const [d, count] of Object.entries(DenomState.opening)) {
-      const inp = document.getElementById(`opening_inp_${d}`);
-      if (inp) inp.value = count;
-    }
-    this.recalcOpeningCash();
-    m.classList.add('show');
+    this.switchTab('note_counter');
+    this.switchDenomSection('opening');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
   closeOpeningCashModal() {
@@ -1364,6 +1407,15 @@ const App = {
     if (modalDispPcs) modalDispPcs.innerText = `${pieces} Notes Total`;
     const modalWordsEn = document.getElementById('modalOpeningWordsEn');
     if (modalWordsEn) modalWordsEn.innerText = CurrencyUtil.numberToWords(total);
+
+    const elOpenTotal = document.getElementById('openingTotalDisplay');
+    if (elOpenTotal) elOpenTotal.innerText = CurrencyUtil.formatINR(total);
+    const elOpenPcs = document.getElementById('openingPiecesDisplay');
+    if (elOpenPcs) elOpenPcs.innerText = `${pieces} Notes Total`;
+    const elWordsEn = document.getElementById('openingWordsEn');
+    if (elWordsEn) elWordsEn.innerText = CurrencyUtil.numberToWords(total);
+    const elWordsHi = document.getElementById('openingWordsHi');
+    if (elWordsHi && CurrencyUtil.numberToHindi) elWordsHi.innerText = CurrencyUtil.numberToHindi(total);
 
     Storage.saveOpeningDenominations(DenomState.opening);
     Storage.saveCashOpening(total);
@@ -1488,10 +1540,13 @@ const App = {
     }
     if (blockKey === 'counter') {
       Storage.saveCounterDenominations({ 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 });
+    } else if (blockKey === 'opening') {
+      Storage.saveOpeningDenominations({ 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 });
     }
     if (blockKey === 'withdraw') this.recalcWithdrawal();
     else if (blockKey === 'deposit') this.recalcDeposit();
     else if (blockKey === 'counter') this.recalcNoteCounter();
+    else if (blockKey === 'opening') this.recalcOpeningCash();
     else if (blockKey === 'manual') this.recalcManualCash();
   },
 
@@ -2513,44 +2568,35 @@ const App = {
             <span class="denom-chip note-${d}" style="font-size:0.9rem; padding:4px 10px;">₹${d} Note</span>
           </td>
           <td style="padding:10px 12px; text-align:center;">
-            <span class="cell-pieces" style="color:#1e293b;">${openPcs} Notes</span>
-            <span class="cell-amount" style="color:#64748b;">${CurrencyUtil.formatINR(openAmt)}</span>
+            <span class="cell-pieces" style="color:#1e293b; font-weight:800;">${openPcs} Notes</span>
+            <span class="cell-amount" style="color:#64748b; font-size:0.75rem;">${CurrencyUtil.formatINR(openAmt)}</span>
           </td>
           <td style="padding:10px 12px; text-align:center; background:#f0fdf4;">
-            <span class="cell-pieces" style="color:#16a34a;">${depPcs > 0 ? `+${depPcs} Notes` : '0 Notes'}</span>
-            <span class="cell-amount" style="color:#16a34a;">${depAmt > 0 ? `+ ${CurrencyUtil.formatINR(depAmt)}` : '₹ 0.00'}</span>
+            <span class="cell-pieces" style="color:#16a34a; font-weight:800;">${depPcs > 0 ? `+${depPcs} Notes` : '0 Notes'}</span>
+            <span class="cell-amount" style="color:#16a34a; font-size:0.75rem;">${depAmt > 0 ? `+ ${CurrencyUtil.formatINR(depAmt)}` : '₹ 0.00'}</span>
           </td>
           <td style="padding:10px 12px; text-align:center; background:#eff6ff;">
-            <span class="cell-pieces" style="color:#2563eb; font-weight:900;">${manualPcs > 0 ? `+${manualPcs} Notes` : '0 Notes'}</span>
-            <span class="cell-amount" style="color:#2563eb; font-weight:800;">${manualAmt > 0 ? `+ ${CurrencyUtil.formatINR(manualAmt)}` : '₹ 0.00'}</span>
+            <span class="cell-pieces" style="color:#2563eb; font-weight:800;">${manualPcs > 0 ? `+${manualPcs} Notes` : '0 Notes'}</span>
+            <span class="cell-amount" style="color:#2563eb; font-size:0.75rem;">${manualAmt > 0 ? `+ ${CurrencyUtil.formatINR(manualAmt)}` : '₹ 0.00'}</span>
           </td>
           <td style="padding:10px 12px; text-align:center; background:#fef2f2;">
-            <span class="cell-pieces" style="color:#dc2626;">${wdrPcs > 0 ? `−${wdrPcs} Notes` : '0 Notes'}</span>
-            <span class="cell-amount" style="color:#dc2626;">${wdrAmt > 0 ? `− ${CurrencyUtil.formatINR(wdrAmt)}` : '₹ 0.00'}</span>
-          </td>
-          <td style="padding:10px 12px; text-align:center; background:#e0e7ff;">
-            <span class="cell-pieces" style="color:#3730a3; font-weight:900;">${expectedPcs} Notes</span>
-            <span class="cell-amount" style="color:#4338ca; font-weight:800;">${CurrencyUtil.formatINR(expectedAmt)}</span>
+            <span class="cell-pieces" style="color:#dc2626; font-weight:800;">${wdrPcs > 0 ? `−${wdrPcs} Notes` : '0 Notes'}</span>
+            <span class="cell-amount" style="color:#dc2626; font-size:0.75rem;">${wdrAmt > 0 ? `− ${CurrencyUtil.formatINR(wdrAmt)}` : '₹ 0.00'}</span>
           </td>
           <td style="padding:10px 12px; text-align:center; background:#f0f9ff;">
             <span class="cell-pieces" style="color:#0369a1; font-weight:900;">${counterPcs} Notes</span>
-            <span class="cell-amount" style="color:#0369a1; font-weight:800;">${CurrencyUtil.formatINR(counterAmt)}</span>
-          </td>
-          <td style="padding:10px 12px; text-align:center; background:#f8fafc;">
-            ${statusBadge}
+            <span class="cell-amount" style="color:#0369a1; font-weight:800; font-size:0.75rem;">${CurrencyUtil.formatINR(counterAmt)}</span>
           </td>
         </tr>
       `;
     }).join('');
 
-    // Update Footer Totals
+    // Update Footer Totals (6 Columns matching the clean header)
     const elFootOpen = document.getElementById('tfootOpeningCol');
     const elFootDep = document.getElementById('tfootDepCol');
     const elFootAdded = document.getElementById('tfootAddedCol');
     const elFootOutflow = document.getElementById('tfootOutflowCol');
-    const elFootExpected = document.getElementById('tfootExpectedCol');
     const elFootPhysical = document.getElementById('tfootPhysicalCol');
-    const elFootVariance = document.getElementById('tfootVarianceCol');
 
     if (elFootOpen) {
       elFootOpen.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#1e293b;">${totalOpenPcs} Notes</span><br><small style="color:#64748b; font-weight:700;">${CurrencyUtil.formatINR(totalOpenAmt)}</small>`;
@@ -2564,22 +2610,8 @@ const App = {
     if (elFootOutflow) {
       elFootOutflow.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#dc2626;">−${totalOutflowPcs} Notes</span><br><small style="color:#dc2626; font-weight:700;">− ${CurrencyUtil.formatINR(totalOutflowAmt)}</small>`;
     }
-    if (elFootExpected) {
-      elFootExpected.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#3730a3;">${totalExpectedPcs} Notes</span><br><small style="color:#4338ca; font-weight:700;">${CurrencyUtil.formatINR(totalExpectedAmt)}</small>`;
-    }
     if (elFootPhysical) {
       elFootPhysical.innerHTML = `<span style="font-size:1.05rem; font-weight:900; color:#0369a1;">${totalCountedPcs} Notes</span><br><small style="color:#0369a1; font-weight:800; font-size:0.85rem;">${CurrencyUtil.formatINR(totalCountedAmt)}</small>`;
-    }
-    if (elFootVariance) {
-      const grandDiffAmt = totalCountedAmt - totalExpectedAmt;
-      const grandDiffPcs = totalCountedPcs - totalExpectedPcs;
-      if (grandDiffAmt === 0 && grandDiffPcs === 0) {
-        elFootVariance.innerHTML = `<span style="color:#16a34a; font-weight:900; font-size:0.9rem;">✓ Balanced</span><br><small style="color:#16a34a; font-weight:700;">₹ 0.00</small>`;
-      } else if (grandDiffAmt > 0) {
-        elFootVariance.innerHTML = `<span style="color:#1d4ed8; font-weight:900; font-size:0.85rem;">+${grandDiffPcs} Excess</span><br><small style="color:#1d4ed8; font-weight:700;">+${CurrencyUtil.formatINR(grandDiffAmt)}</small>`;
-      } else {
-        elFootVariance.innerHTML = `<span style="color:#b91c1c; font-weight:900; font-size:0.85rem;">${grandDiffPcs} Short</span><br><small style="color:#b91c1c; font-weight:700;">${CurrencyUtil.formatINR(grandDiffAmt)}</small>`;
-      }
     }
   },
 
@@ -2746,14 +2778,8 @@ const App = {
           <td style="padding:8px 10px; text-align:center; color:#dc2626; background:#fef2f2;">
             <strong>${wdrPcs > 0 ? `−${wdrPcs} Notes` : '0 Notes'}</strong><br><small>${wdrVal > 0 ? `− ${CurrencyUtil.formatINR(wdrVal)}` : '₹ 0.00'}</small>
           </td>
-          <td style="padding:8px 10px; text-align:center; background:#e0e7ff; color:#3730a3;">
-            <strong>${expectedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(expectedVal)}</small>
-          </td>
           <td style="padding:8px 10px; text-align:center; color:#0369a1; background:#f0f9ff;">
             <strong>${counterPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(counterVal)}</small>
-          </td>
-          <td style="padding:8px 10px; text-align:center; background:#f8fafc;">
-            ${statusBadge}
           </td>
         </tr>
       `;
@@ -2784,9 +2810,7 @@ const App = {
               <th style="padding:8px 10px; text-align:center; background:#064e3b; color:#4ade80;">Customer Dep (+)</th>
               <th style="padding:8px 10px; text-align:center; background:#1e3a8a; color:#38bdf8;">Notes Added (+)</th>
               <th style="padding:8px 10px; text-align:center; background:#7f1d1d; color:#f87171;">Customer Wdr (−)</th>
-              <th style="padding:8px 10px; text-align:center; background:#312e81; color:#c7d2fe;">Expected In Drawer</th>
               <th style="padding:8px 10px; text-align:center; background:#0369a1; color:#ffffff;">Counter Physical</th>
-              <th style="padding:8px 10px; text-align:center; background:#334155; color:#ffffff;">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -2807,16 +2831,8 @@ const App = {
               <td style="padding:9px 10px; text-align:center; color:#dc2626; background:#fef2f2;">
                 <strong>−${totalOutflowPcs} Notes</strong><br><small>− ${CurrencyUtil.formatINR(totalOutflowVal)}</small>
               </td>
-              <td style="padding:9px 10px; text-align:center; background:#e0e7ff; color:#3730a3;">
-                <strong>${totalExpectedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(totalExpectedVal)}</small>
-              </td>
               <td style="padding:9px 10px; text-align:center; color:#0369a1; background:#f0f9ff;">
                 <strong>${totalCountedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(totalCountedVal)}</small>
-              </td>
-              <td style="padding:9px 10px; text-align:center;">
-                <span style="font-size:0.8rem; font-weight:900; color:${grandDiffVal === 0 ? '#16a34a' : (grandDiffVal > 0 ? '#2563eb' : '#dc2626')};">
-                  ${grandDiffVal === 0 ? '✓ Balanced' : (grandDiffVal > 0 ? `+${grandDiffPcs}` : `${grandDiffPcs}`)}
-                </span>
               </td>
             </tr>
           </tfoot>

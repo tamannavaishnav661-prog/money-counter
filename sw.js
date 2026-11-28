@@ -1,10 +1,10 @@
 // POS Kiosk Service Worker - Network-First Caching
-const CACHE_NAME = 'pos-kiosk-v3';
+const CACHE_NAME = 'pos-kiosk-v4';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.3',
-  './app.js?v=2.3',
+  './styles.css?v=2.4',
+  './app.js?v=2.4',
   './manifest.json',
   './favicon.svg'
 ];
