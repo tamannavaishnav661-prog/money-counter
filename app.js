@@ -591,6 +591,7 @@ const Storage = {
 
 // 5. DENOMINATIONS DATA & HELPER
 const DenomState = {
+  opening:  { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 },
   withdraw: { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 },
   deposit:  { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 },
   counter:  { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 },
@@ -625,10 +626,12 @@ function renderDenomMatrix(blockKey, recalcFnName) {
       </div>
       <div class="denom-stepper-wrap">
         <button type="button" class="btn-stepper" onclick="App.stepDenom('${blockKey}', ${val}, -1, '${recalcFnName}')">−</button>
-        <input type="number" min="0" max="200" class="input-count" id="${blockKey}_inp_${val}" value="0" oninput="App.directDenomInput('${blockKey}', ${val}, this.value, '${recalcFnName}')">
+        <input type="number" min="0" class="input-count" id="${blockKey}_inp_${val}" value="0" placeholder="0" oninput="App.directDenomInput('${blockKey}', ${val}, this.value, '${recalcFnName}')">
         <button type="button" class="btn-stepper" onclick="App.stepDenom('${blockKey}', ${val}, 1, '${recalcFnName}')">+</button>
         <button type="button" class="date-pill-btn" style="padding:2px 8px; font-size:0.72rem;" onclick="App.stepDenom('${blockKey}', ${val}, 5, '${recalcFnName}')">+5</button>
         <button type="button" class="date-pill-btn" style="padding:2px 8px; font-size:0.72rem;" onclick="App.stepDenom('${blockKey}', ${val}, 10, '${recalcFnName}')">+10</button>
+        <button type="button" class="date-pill-btn" style="padding:2px 8px; font-size:0.72rem;" onclick="App.stepDenom('${blockKey}', ${val}, 50, '${recalcFnName}')">+50</button>
+        <button type="button" class="date-pill-btn" style="padding:2px 8px; font-size:0.72rem;" onclick="App.stepDenom('${blockKey}', ${val}, 100, '${recalcFnName}')">+100</button>
       </div>
       <div class="denom-subtotal" id="${blockKey}_sub_${val}">₹ 0.00</div>
     </div>
@@ -971,10 +974,36 @@ const App = {
     this.loadHeaderSettings();
 
     // Render interactive denomination matrices
+    renderDenomMatrix('opening', 'recalcOpeningCash');
     renderDenomMatrix('withdraw', 'recalcWithdrawal');
     renderDenomMatrix('deposit', 'recalcDeposit');
     renderDenomMatrix('counter', 'recalcNoteCounter');
     renderDenomMatrix('manual', 'recalcManualCash');
+
+    // Restore saved opening denominations
+    const savedOpening = Storage.getOpeningDenominations();
+    if (savedOpening) {
+      for (const [d, count] of Object.entries(savedOpening)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+    }
+    let openTotal = 0;
+    for (const [d, count] of Object.entries(DenomState.opening)) {
+      openTotal += parseInt(d, 10) * count;
+    }
+    const currentCashOpening = Storage.getCashOpening();
+    if (openTotal === 0 && currentCashOpening > 0) {
+      const decomp = decomposeAmountToNotes(currentCashOpening);
+      for (const [d, count] of Object.entries(decomp)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+      Storage.saveOpeningDenominations(decomp);
+    }
+    this.recalcOpeningCash();
 
     // Restore saved note counter counts
     const savedCounter = Storage.getCounterDenominations();
@@ -1210,31 +1239,54 @@ const App = {
   },
 
   saveCashOpeningBalance() {
-    const val = parseFloat(document.getElementById('inpCashOpeningBal').value);
-    if (isNaN(val) || val < 0) {
-      AudioSynth.error();
-      Toast.show('Invalid Amount', 'Please enter a valid cash opening balance', 'error');
-      return;
+    let openingSum = 0;
+    for (const [d, count] of Object.entries(DenomState.opening)) {
+      openingSum += (parseInt(d, 10) * count);
     }
+
+    const cashInp = document.getElementById('inpCashOpeningBal');
+    let val = cashInp ? parseFloat(cashInp.value) : NaN;
+    if (isNaN(val) || val < 0) {
+      val = openingSum;
+    }
+
+    let finalOpeningDenoms = { ...DenomState.opening };
+    if (openingSum === 0 && val > 0) {
+      finalOpeningDenoms = decomposeAmountToNotes(val);
+      for (const [d, count] of Object.entries(finalOpeningDenoms)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+    } else if (val !== openingSum && val > 0 && openingSum > 0) {
+      finalOpeningDenoms = decomposeAmountToNotes(val);
+      for (const [d, count] of Object.entries(finalOpeningDenoms)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+    } else if (openingSum > 0) {
+      val = openingSum;
+      if (cashInp) cashInp.value = val;
+    }
+
     Storage.saveCashOpening(val);
-    // Also scale/adjust opening denominations to match
-    const newOpeningDenoms = decomposeAmountToNotes(val);
-    Storage.saveOpeningDenominations(newOpeningDenoms);
+    Storage.saveOpeningDenominations(finalOpeningDenoms);
 
     const balInfo = this.updateHeaderBalances();
     this.recalculateDayTally();
 
     const now = new Date();
     Storage.addDrawerLog({
-      id: 0,
+      id: Date.now(),
       time: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).toLowerCase(),
       date: now.toISOString().split('T')[0],
       type: 'OPENING_CASH',
       badgeClass: 'badge-drawer-open',
       badgeText: '🌅 Opening Cash',
       desc: `Cash Drawer Morning Opening Balance Set`,
-      denominations: newOpeningDenoms,
-      denomsText: this.formatDenomsText(newOpeningDenoms),
+      denominations: finalOpeningDenoms,
+      denomsText: this.formatDenomsText(finalOpeningDenoms),
       cr: val,
       dr: 0,
       balance: balInfo.currentCashInHand
@@ -1242,8 +1294,84 @@ const App = {
     this.renderDrawerLedger();
     this.renderDenomSummaryTable();
 
+    this.updateOpeningPreview(val, finalOpeningDenoms);
+
     AudioSynth.success();
-    Toast.show('Cash Opening Saved', `Morning cash opening set to ${CurrencyUtil.formatINR(val)}`, 'success');
+    Toast.show('Cash Opening Saved', `Morning cash opening set to ${CurrencyUtil.formatINR(val)} with note breakdown!`, 'success');
+  },
+
+  openOpeningCashModal() {
+    AudioSynth.play(550, 0.04);
+    const m = document.getElementById('openingCashModal');
+    if (!m) return;
+    for (const [d, count] of Object.entries(DenomState.opening)) {
+      const inp = document.getElementById(`opening_inp_${d}`);
+      if (inp) inp.value = count;
+    }
+    this.recalcOpeningCash();
+    m.classList.add('show');
+  },
+
+  closeOpeningCashModal() {
+    AudioSynth.play(400, 0.04);
+    const m = document.getElementById('openingCashModal');
+    if (m) m.classList.remove('show');
+  },
+
+  saveOpeningCashFromModal() {
+    this.saveCashOpeningBalance();
+    this.closeOpeningCashModal();
+  },
+
+  updateOpeningPreview(total, denoms) {
+    const preview = document.getElementById('openingNotesSummaryPreview');
+    if (!preview) return;
+    let pieces = 0;
+    const parts = [];
+    const map = denoms || DenomState.opening;
+    for (const [d, count] of Object.entries(map)) {
+      pieces += count;
+      if (count > 0) parts.push(`₹${d}: ${count}`);
+    }
+    const breakdownStr = parts.length > 0 ? parts.join(' | ') : 'No notes entered';
+    preview.innerHTML = `<strong>${pieces} Notes Total (${CurrencyUtil.formatINR(total)})</strong>: <span style="font-weight:600; color:#334155;">${breakdownStr}</span>`;
+  },
+
+  recalcOpeningCash() {
+    let total = 0;
+    let pieces = 0;
+    for (const [d, count] of Object.entries(DenomState.opening)) {
+      const denom = parseInt(d, 10);
+      const sub = count * denom;
+      total += sub;
+      pieces += count;
+
+      const subEl = document.getElementById(`opening_sub_${denom}`);
+      const rowEl = document.getElementById(`opening_row_${denom}`);
+      if (subEl) subEl.innerText = CurrencyUtil.formatINR(sub);
+      if (rowEl) {
+        if (count > 0) rowEl.classList.add('has-count');
+        else rowEl.classList.remove('has-count');
+      }
+    }
+
+    const cashInp = document.getElementById('inpCashOpeningBal');
+    if (cashInp) cashInp.value = total;
+
+    const modalDispTotal = document.getElementById('modalOpeningCashTotalDisp');
+    if (modalDispTotal) modalDispTotal.innerText = CurrencyUtil.formatINR(total);
+    const modalDispPcs = document.getElementById('modalOpeningCashPieces');
+    if (modalDispPcs) modalDispPcs.innerText = `${pieces} Notes Total`;
+    const modalWordsEn = document.getElementById('modalOpeningWordsEn');
+    if (modalWordsEn) modalWordsEn.innerText = CurrencyUtil.numberToWords(total);
+
+    Storage.saveOpeningDenominations(DenomState.opening);
+    Storage.saveCashOpening(total);
+
+    this.updateOpeningPreview(total, DenomState.opening);
+    this.updateHeaderBalances();
+    this.recalculateDayTally();
+    this.renderDenomSummaryTable();
   },
 
   saveBankOpeningBalance() {
@@ -1298,31 +1426,31 @@ const App = {
     const map = DenomState[blockKey];
     let count = (map[val] || 0) + delta;
     if (count < 0) count = 0;
-    if (count > 200) {
-      Toast.show('Limit Reached', 'Maximum 200 notes per denomination', 'warning');
-      count = 200;
-    }
     map[val] = count;
     const inp = document.getElementById(`${blockKey}_inp_${val}`);
     if (inp) inp.value = count;
     if (blockKey === 'counter') {
       Storage.saveCounterDenominations(DenomState.counter);
+    } else if (blockKey === 'opening') {
+      Storage.saveOpeningDenominations(DenomState.opening);
     }
-    this[recalcFn]();
+    if (typeof this[recalcFn] === 'function') {
+      this[recalcFn]();
+    }
   },
 
   directDenomInput(blockKey, val, inputVal, recalcFn) {
     let count = parseInt(inputVal, 10);
     if (isNaN(count) || count < 0) count = 0;
-    if (count > 200) {
-      Toast.show('Limit Reached', 'Maximum 200 notes per denomination', 'warning');
-      count = 200;
-    }
     DenomState[blockKey][val] = count;
     if (blockKey === 'counter') {
       Storage.saveCounterDenominations(DenomState.counter);
+    } else if (blockKey === 'opening') {
+      Storage.saveOpeningDenominations(DenomState.opening);
     }
-    this[recalcFn]();
+    if (typeof this[recalcFn] === 'function') {
+      this[recalcFn]();
+    }
   },
 
   recalcManualCash() {
@@ -2229,17 +2357,33 @@ const App = {
     if (!tbody) return;
 
     const denominations = [500, 200, 100, 50, 20, 10];
-    const openingDenoms = Storage.getOpeningDenominations();
+    let openingDenoms = Storage.getOpeningDenominations() || {};
+
+    let openNotesSum = 0;
+    for (const [d, count] of Object.entries(openingDenoms)) {
+      openNotesSum += (parseInt(d, 10) * (parseInt(count, 10) || 0));
+    }
+    const currentOpeningCash = Storage.getCashOpening() || 0;
+    if (openNotesSum === 0 && currentOpeningCash > 0) {
+      openingDenoms = decomposeAmountToNotes(currentOpeningCash);
+      Storage.saveOpeningDenominations(openingDenoms);
+      for (const [d, count] of Object.entries(openingDenoms)) {
+        DenomState.opening[d] = count;
+        const inp = document.getElementById(`opening_inp_${d}`);
+        if (inp) inp.value = count;
+      }
+    }
+
     const now = new Date();
     const todayISO = now.toISOString().split('T')[0];
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     const localToday = `${year}-${month}-${day}`;
-    const today = localToday;
     const isToday = (dStr) => {
       if (!dStr) return true;
-      return dStr === todayISO || dStr === localToday || dStr.startsWith(todayISO) || dStr.startsWith(localToday);
+      const clean = String(dStr).trim();
+      return clean === todayISO || clean === localToday || clean.startsWith(todayISO) || clean.startsWith(localToday);
     };
 
     const txns = Storage.getBcTransactions().filter(t => isToday(t.date));
@@ -2249,8 +2393,14 @@ const App = {
     const wdrMap = { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 };
 
     txns.forEach(t => {
-      if (t.denominations) {
-        for (const [d, count] of Object.entries(t.denominations)) {
+      let denoms = t.denominations;
+      const hasDenoms = denoms && Object.values(denoms).some(v => parseInt(v, 10) > 0);
+      if (!hasDenoms) {
+        const amt = t.cr > 0 ? t.cr : (t.dr > 0 ? t.dr : 0);
+        if (amt > 0) denoms = decomposeAmountToNotes(amt);
+      }
+      if (denoms) {
+        for (const [d, count] of Object.entries(denoms)) {
           const denomVal = parseInt(d, 10);
           const pcs = parseInt(count, 10) || 0;
           if (t.cr > 0 && depMap[denomVal] !== undefined) {
@@ -2278,6 +2428,20 @@ const App = {
             }
           }
         }
+      } else if (l.type === 'WALLET_CASH_IN' || (l.dr > 0 && l.type !== 'CASH_WITHDRAWAL')) {
+        let denoms = l.denominations;
+        if (!denoms || Object.values(denoms).every(v => !v || v === 0)) {
+          if (l.dr > 0) denoms = decomposeAmountToNotes(l.dr);
+        }
+        if (denoms) {
+          for (const [d, count] of Object.entries(denoms)) {
+            const denomVal = parseInt(d, 10);
+            const pcs = parseInt(count, 10) || 0;
+            if (wdrMap[denomVal] !== undefined) {
+              wdrMap[denomVal] += pcs;
+            }
+          }
+        }
       }
     });
 
@@ -2289,11 +2453,13 @@ const App = {
     let totalAddedAmt = 0;
     let totalOutflowPcs = 0;
     let totalOutflowAmt = 0;
+    let totalExpectedPcs = 0;
+    let totalExpectedAmt = 0;
     let totalCountedPcs = 0;
     let totalCountedAmt = 0;
 
     tbody.innerHTML = denominations.map(d => {
-      const openPcs = openingDenoms[d] || 0;
+      const openPcs = parseInt(openingDenoms[d], 10) || 0;
       const openAmt = openPcs * d;
 
       const depPcs = depMap[d] || 0;
@@ -2305,9 +2471,17 @@ const App = {
       const wdrPcs = wdrMap[d] || 0;
       const wdrAmt = wdrPcs * d;
 
+      // Net Expected Notes in Drawer = Opening + Deposited + Added - Withdrawn
+      const expectedPcs = openPcs + depPcs + manualPcs - wdrPcs;
+      const expectedAmt = expectedPcs * d;
+
       // Live physical count from Note Counter above
-      const counterPcs = DenomState.counter[d] || 0;
+      const counterPcs = parseInt(DenomState.counter[d], 10) || 0;
       const counterAmt = counterPcs * d;
+
+      // Variance per denomination = Counter Physical Count - Expected Notes
+      const diffPcs = counterPcs - expectedPcs;
+      const diffAmt = diffPcs * d;
 
       totalOpenPcs += openPcs;
       totalOpenAmt += openAmt;
@@ -2317,8 +2491,21 @@ const App = {
       totalAddedAmt += manualAmt;
       totalOutflowPcs += wdrPcs;
       totalOutflowAmt += wdrAmt;
+      totalExpectedPcs += expectedPcs;
+      totalExpectedAmt += expectedAmt;
       totalCountedPcs += counterPcs;
       totalCountedAmt += counterAmt;
+
+      let statusBadge = '';
+      if (counterPcs === 0 && expectedPcs === 0) {
+        statusBadge = `<span style="font-size:0.75rem; color:#94a3b8; font-weight:700;">0 Notes</span>`;
+      } else if (diffPcs === 0) {
+        statusBadge = `<span style="display:inline-block; background:#dcfce7; color:#15803d; font-weight:800; padding:3px 8px; border-radius:4px; font-size:0.75rem; border:1px solid #86efac;">✓ Matched</span>`;
+      } else if (diffPcs > 0) {
+        statusBadge = `<span style="display:inline-block; background:#dbeafe; color:#1d4ed8; font-weight:800; padding:3px 8px; border-radius:4px; font-size:0.75rem; border:1px solid #93c5fd;">+${diffPcs} Excess<br><small>+${CurrencyUtil.formatINR(diffAmt)}</small></span>`;
+      } else {
+        statusBadge = `<span style="display:inline-block; background:#fee2e2; color:#b91c1c; font-weight:800; padding:3px 8px; border-radius:4px; font-size:0.75rem; border:1px solid #fca5a5;">${diffPcs} Short<br><small>${CurrencyUtil.formatINR(diffAmt)}</small></span>`;
+      }
 
       return `
         <tr>
@@ -2341,9 +2528,16 @@ const App = {
             <span class="cell-pieces" style="color:#dc2626;">${wdrPcs > 0 ? `−${wdrPcs} Notes` : '0 Notes'}</span>
             <span class="cell-amount" style="color:#dc2626;">${wdrAmt > 0 ? `− ${CurrencyUtil.formatINR(wdrAmt)}` : '₹ 0.00'}</span>
           </td>
+          <td style="padding:10px 12px; text-align:center; background:#e0e7ff;">
+            <span class="cell-pieces" style="color:#3730a3; font-weight:900;">${expectedPcs} Notes</span>
+            <span class="cell-amount" style="color:#4338ca; font-weight:800;">${CurrencyUtil.formatINR(expectedAmt)}</span>
+          </td>
           <td style="padding:10px 12px; text-align:center; background:#f0f9ff;">
             <span class="cell-pieces" style="color:#0369a1; font-weight:900;">${counterPcs} Notes</span>
             <span class="cell-amount" style="color:#0369a1; font-weight:800;">${CurrencyUtil.formatINR(counterAmt)}</span>
+          </td>
+          <td style="padding:10px 12px; text-align:center; background:#f8fafc;">
+            ${statusBadge}
           </td>
         </tr>
       `;
@@ -2354,7 +2548,9 @@ const App = {
     const elFootDep = document.getElementById('tfootDepCol');
     const elFootAdded = document.getElementById('tfootAddedCol');
     const elFootOutflow = document.getElementById('tfootOutflowCol');
+    const elFootExpected = document.getElementById('tfootExpectedCol');
     const elFootPhysical = document.getElementById('tfootPhysicalCol');
+    const elFootVariance = document.getElementById('tfootVarianceCol');
 
     if (elFootOpen) {
       elFootOpen.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#1e293b;">${totalOpenPcs} Notes</span><br><small style="color:#64748b; font-weight:700;">${CurrencyUtil.formatINR(totalOpenAmt)}</small>`;
@@ -2368,8 +2564,22 @@ const App = {
     if (elFootOutflow) {
       elFootOutflow.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#dc2626;">−${totalOutflowPcs} Notes</span><br><small style="color:#dc2626; font-weight:700;">− ${CurrencyUtil.formatINR(totalOutflowAmt)}</small>`;
     }
+    if (elFootExpected) {
+      elFootExpected.innerHTML = `<span style="font-size:0.95rem; font-weight:900; color:#3730a3;">${totalExpectedPcs} Notes</span><br><small style="color:#4338ca; font-weight:700;">${CurrencyUtil.formatINR(totalExpectedAmt)}</small>`;
+    }
     if (elFootPhysical) {
       elFootPhysical.innerHTML = `<span style="font-size:1.05rem; font-weight:900; color:#0369a1;">${totalCountedPcs} Notes</span><br><small style="color:#0369a1; font-weight:800; font-size:0.85rem;">${CurrencyUtil.formatINR(totalCountedAmt)}</small>`;
+    }
+    if (elFootVariance) {
+      const grandDiffAmt = totalCountedAmt - totalExpectedAmt;
+      const grandDiffPcs = totalCountedPcs - totalExpectedPcs;
+      if (grandDiffAmt === 0 && grandDiffPcs === 0) {
+        elFootVariance.innerHTML = `<span style="color:#16a34a; font-weight:900; font-size:0.9rem;">✓ Balanced</span><br><small style="color:#16a34a; font-weight:700;">₹ 0.00</small>`;
+      } else if (grandDiffAmt > 0) {
+        elFootVariance.innerHTML = `<span style="color:#1d4ed8; font-weight:900; font-size:0.85rem;">+${grandDiffPcs} Excess</span><br><small style="color:#1d4ed8; font-weight:700;">+${CurrencyUtil.formatINR(grandDiffAmt)}</small>`;
+      } else {
+        elFootVariance.innerHTML = `<span style="color:#b91c1c; font-weight:900; font-size:0.85rem;">${grandDiffPcs} Short</span><br><small style="color:#b91c1c; font-weight:700;">${CurrencyUtil.formatINR(grandDiffAmt)}</small>`;
+      }
     }
   },
 
@@ -2382,17 +2592,27 @@ const App = {
 
     const s = Storage.getSettings();
     const denominations = [500, 200, 100, 50, 20, 10];
-    const openingDenoms = Storage.getOpeningDenominations();
+    let openingDenoms = Storage.getOpeningDenominations() || {};
+
+    let openNotesSum = 0;
+    for (const [d, count] of Object.entries(openingDenoms)) {
+      openNotesSum += (parseInt(d, 10) * (parseInt(count, 10) || 0));
+    }
+    const currentOpeningCash = Storage.getCashOpening() || 0;
+    if (openNotesSum === 0 && currentOpeningCash > 0) {
+      openingDenoms = decomposeAmountToNotes(currentOpeningCash);
+    }
+
     const now = new Date();
     const todayISO = now.toISOString().split('T')[0];
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     const localToday = `${year}-${month}-${day}`;
-    const today = localToday;
     const isToday = (dStr) => {
       if (!dStr) return true;
-      return dStr === todayISO || dStr === localToday || dStr.startsWith(todayISO) || dStr.startsWith(localToday);
+      const clean = String(dStr).trim();
+      return clean === todayISO || clean === localToday || clean.startsWith(todayISO) || clean.startsWith(localToday);
     };
 
     const txns = Storage.getBcTransactions().filter(t => isToday(t.date));
@@ -2402,8 +2622,14 @@ const App = {
     const wdrMap = { 500: 0, 200: 0, 100: 0, 50: 0, 20: 0, 10: 0 };
 
     txns.forEach(t => {
-      if (t.denominations) {
-        for (const [d, count] of Object.entries(t.denominations)) {
+      let denoms = t.denominations;
+      const hasDenoms = denoms && Object.values(denoms).some(v => parseInt(v, 10) > 0);
+      if (!hasDenoms) {
+        const amt = t.cr > 0 ? t.cr : (t.dr > 0 ? t.dr : 0);
+        if (amt > 0) denoms = decomposeAmountToNotes(amt);
+      }
+      if (denoms) {
+        for (const [d, count] of Object.entries(denoms)) {
           const denomVal = parseInt(d, 10);
           const pcs = parseInt(count, 10) || 0;
           if (t.cr > 0 && depMap[denomVal] !== undefined) {
@@ -2431,6 +2657,20 @@ const App = {
             }
           }
         }
+      } else if (l.type === 'WALLET_CASH_IN' || (l.dr > 0 && l.type !== 'CASH_WITHDRAWAL')) {
+        let denoms = l.denominations;
+        if (!denoms || Object.values(denoms).every(v => !v || v === 0)) {
+          if (l.dr > 0) denoms = decomposeAmountToNotes(l.dr);
+        }
+        if (denoms) {
+          for (const [d, count] of Object.entries(denoms)) {
+            const denomVal = parseInt(d, 10);
+            const pcs = parseInt(count, 10) || 0;
+            if (wdrMap[denomVal] !== undefined) {
+              wdrMap[denomVal] += pcs;
+            }
+          }
+        }
       }
     });
 
@@ -2442,11 +2682,13 @@ const App = {
     let totalAddedVal = 0;
     let totalOutflowPcs = 0;
     let totalOutflowVal = 0;
+    let totalExpectedPcs = 0;
+    let totalExpectedVal = 0;
     let totalCountedPcs = 0;
     let totalCountedVal = 0;
 
     const rowsHTML = denominations.map(d => {
-      const openPcs = openingDenoms[d] || 0;
+      const openPcs = parseInt(openingDenoms[d], 10) || 0;
       const openVal = openPcs * d;
 
       const depPcs = depMap[d] || 0;
@@ -2458,8 +2700,14 @@ const App = {
       const wdrPcs = wdrMap[d] || 0;
       const wdrVal = wdrPcs * d;
 
-      const counterPcs = DenomState.counter[d] || 0;
+      const expectedPcs = openPcs + depPcs + manualPcs - wdrPcs;
+      const expectedVal = expectedPcs * d;
+
+      const counterPcs = parseInt(DenomState.counter[d], 10) || 0;
       const counterVal = counterPcs * d;
+
+      const diffPcs = counterPcs - expectedPcs;
+      const diffVal = diffPcs * d;
 
       totalOpenPcs += openPcs;
       totalOpenVal += openVal;
@@ -2469,30 +2717,53 @@ const App = {
       totalAddedVal += manualVal;
       totalOutflowPcs += wdrPcs;
       totalOutflowVal += wdrVal;
+      totalExpectedPcs += expectedPcs;
+      totalExpectedVal += expectedVal;
       totalCountedPcs += counterPcs;
       totalCountedVal += counterVal;
 
+      let statusBadge = '';
+      if (diffPcs === 0) {
+        statusBadge = `<strong style="color:#16a34a;">✓ Matched</strong>`;
+      } else if (diffPcs > 0) {
+        statusBadge = `<strong style="color:#2563eb;">+${diffPcs} Excess</strong>`;
+      } else {
+        statusBadge = `<strong style="color:#dc2626;">${diffPcs} Short</strong>`;
+      }
+
       return `
         <tr style="border-bottom:1px solid #e2e8f0;">
-          <td style="padding:8px 12px; font-weight:800; color:#0f172a;"><span class="denom-chip note-${d}">₹${d} Note</span></td>
-          <td style="padding:8px 12px; text-align:center;">
+          <td style="padding:8px 10px; font-weight:800; color:#0f172a;"><span class="denom-chip note-${d}">₹${d} Note</span></td>
+          <td style="padding:8px 10px; text-align:center;">
             <strong>${openPcs} Notes</strong><br><small style="color:#64748b;">${CurrencyUtil.formatINR(openVal)}</small>
           </td>
-          <td style="padding:8px 12px; text-align:center; color:#16a34a; background:#f0fdf4;">
+          <td style="padding:8px 10px; text-align:center; color:#16a34a; background:#f0fdf4;">
             <strong>${depPcs > 0 ? `+${depPcs} Notes` : '0 Notes'}</strong><br><small>${depVal > 0 ? `+ ${CurrencyUtil.formatINR(depVal)}` : '₹ 0.00'}</small>
           </td>
-          <td style="padding:8px 12px; text-align:center; color:#2563eb; background:#eff6ff;">
+          <td style="padding:8px 10px; text-align:center; color:#2563eb; background:#eff6ff;">
             <strong>${manualPcs > 0 ? `+${manualPcs} Notes` : '0 Notes'}</strong><br><small>${manualVal > 0 ? `+ ${CurrencyUtil.formatINR(manualVal)}` : '₹ 0.00'}</small>
           </td>
-          <td style="padding:8px 12px; text-align:center; color:#dc2626; background:#fef2f2;">
+          <td style="padding:8px 10px; text-align:center; color:#dc2626; background:#fef2f2;">
             <strong>${wdrPcs > 0 ? `−${wdrPcs} Notes` : '0 Notes'}</strong><br><small>${wdrVal > 0 ? `− ${CurrencyUtil.formatINR(wdrVal)}` : '₹ 0.00'}</small>
           </td>
-          <td style="padding:8px 12px; text-align:center; color:#0369a1; background:#f0f9ff;">
+          <td style="padding:8px 10px; text-align:center; background:#e0e7ff; color:#3730a3;">
+            <strong>${expectedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(expectedVal)}</small>
+          </td>
+          <td style="padding:8px 10px; text-align:center; color:#0369a1; background:#f0f9ff;">
             <strong>${counterPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(counterVal)}</small>
+          </td>
+          <td style="padding:8px 10px; text-align:center; background:#f8fafc;">
+            ${statusBadge}
           </td>
         </tr>
       `;
     }).join('');
+
+    const grandDiffVal = totalCountedVal - totalExpectedVal;
+    const grandDiffPcs = totalCountedPcs - totalExpectedPcs;
+    let grandStatusText = '✓ Perfect Balance (No Shortage / Surplus)';
+    if (grandDiffVal > 0) grandStatusText = `+${grandDiffPcs} Excess Notes (+${CurrencyUtil.formatINR(grandDiffVal)})`;
+    else if (grandDiffVal < 0) grandStatusText = `${grandDiffPcs} Short Notes (${CurrencyUtil.formatINR(grandDiffVal)})`;
 
     area.innerHTML = `
       <div style="font-family:'Segoe UI',sans-serif; color:#0f172a; padding:15px;">
@@ -2505,15 +2776,17 @@ const App = {
           </div>
         </div>
 
-        <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:16px;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin-bottom:16px;">
           <thead>
-            <tr style="background:#0f172a; color:#ffffff; font-size:0.82rem;">
-              <th style="padding:9px 12px; text-align:left;">Denomination</th>
-              <th style="padding:9px 12px; text-align:center; background:#1e293b;">Opening Notes</th>
-              <th style="padding:9px 12px; text-align:center; background:#064e3b; color:#4ade80;">Customer Dep (+)</th>
-              <th style="padding:9px 12px; text-align:center; background:#1e3a8a; color:#38bdf8;">Notes Added (+)</th>
-              <th style="padding:9px 12px; text-align:center; background:#7f1d1d; color:#f87171;">Customer Wdr (−)</th>
-              <th style="padding:9px 12px; text-align:center; background:#0369a1; color:#ffffff;">Counter Physical</th>
+            <tr style="background:#0f172a; color:#ffffff; font-size:0.8rem;">
+              <th style="padding:8px 10px; text-align:left;">Denomination</th>
+              <th style="padding:8px 10px; text-align:center; background:#1e293b;">Opening Notes</th>
+              <th style="padding:8px 10px; text-align:center; background:#064e3b; color:#4ade80;">Customer Dep (+)</th>
+              <th style="padding:8px 10px; text-align:center; background:#1e3a8a; color:#38bdf8;">Notes Added (+)</th>
+              <th style="padding:8px 10px; text-align:center; background:#7f1d1d; color:#f87171;">Customer Wdr (−)</th>
+              <th style="padding:8px 10px; text-align:center; background:#312e81; color:#c7d2fe;">Expected In Drawer</th>
+              <th style="padding:8px 10px; text-align:center; background:#0369a1; color:#ffffff;">Counter Physical</th>
+              <th style="padding:8px 10px; text-align:center; background:#334155; color:#ffffff;">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -2521,25 +2794,64 @@ const App = {
           </tbody>
           <tfoot>
             <tr style="background:#f1f5f9; font-weight:900; border-top:2.5px solid #0f172a;">
-              <td style="padding:9px 12px; font-weight:900;">GRAND TOTAL</td>
-              <td style="padding:9px 12px; text-align:center;">
+              <td style="padding:9px 10px; font-weight:900;">GRAND TOTAL</td>
+              <td style="padding:9px 10px; text-align:center;">
                 <strong>${totalOpenPcs} Notes</strong><br><small style="color:#64748b;">${CurrencyUtil.formatINR(totalOpenVal)}</small>
               </td>
-              <td style="padding:9px 12px; text-align:center; color:#16a34a; background:#f0fdf4;">
+              <td style="padding:9px 10px; text-align:center; color:#16a34a; background:#f0fdf4;">
                 <strong>+${totalDepPcs} Notes</strong><br><small>+ ${CurrencyUtil.formatINR(totalDepVal)}</small>
               </td>
-              <td style="padding:9px 12px; text-align:center; color:#2563eb; background:#eff6ff;">
+              <td style="padding:9px 10px; text-align:center; color:#2563eb; background:#eff6ff;">
                 <strong>+${totalAddedPcs} Notes</strong><br><small>+ ${CurrencyUtil.formatINR(totalAddedVal)}</small>
               </td>
-              <td style="padding:9px 12px; text-align:center; color:#dc2626; background:#fef2f2;">
+              <td style="padding:9px 10px; text-align:center; color:#dc2626; background:#fef2f2;">
                 <strong>−${totalOutflowPcs} Notes</strong><br><small>− ${CurrencyUtil.formatINR(totalOutflowVal)}</small>
               </td>
-              <td style="padding:9px 12px; text-align:center; color:#0369a1; background:#f0f9ff;">
+              <td style="padding:9px 10px; text-align:center; background:#e0e7ff; color:#3730a3;">
+                <strong>${totalExpectedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(totalExpectedVal)}</small>
+              </td>
+              <td style="padding:9px 10px; text-align:center; color:#0369a1; background:#f0f9ff;">
                 <strong>${totalCountedPcs} Notes</strong><br><small>${CurrencyUtil.formatINR(totalCountedVal)}</small>
+              </td>
+              <td style="padding:9px 10px; text-align:center;">
+                <span style="font-size:0.8rem; font-weight:900; color:${grandDiffVal === 0 ? '#16a34a' : (grandDiffVal > 0 ? '#2563eb' : '#dc2626')};">
+                  ${grandDiffVal === 0 ? '✓ Balanced' : (grandDiffVal > 0 ? `+${grandDiffPcs}` : `${grandDiffPcs}`)}
+                </span>
               </td>
             </tr>
           </tfoot>
         </table>
+
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:12px; margin-bottom:14px; font-size:0.82rem;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>Expected Drawer Physical Cash:</span>
+            <strong>${CurrencyUtil.formatINR(totalExpectedVal)}</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>Actual Counted Physical Cash:</span>
+            <strong style="color:#0369a1;">${CurrencyUtil.formatINR(totalCountedVal)}</strong>
+          </div>
+          <div style="display:flex; justify-content:space-between; border-top:1px dashed #cbd5e1; padding-top:4px;">
+            <span>Cash Drawer Variance:</span>
+            <strong style="color:${grandDiffVal === 0 ? '#16a34a' : (grandDiffVal > 0 ? '#2563eb' : '#dc2626')};">${grandStatusText}</strong>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; margin-top:28px; padding-top:10px; border-top:1px dashed #94a3b8; font-size:0.8rem; color:#475569;">
+          <div>
+            <div>_____________________________</div>
+            <div style="margin-top:4px; font-weight:700;">Cashier / Operator Signature</div>
+          </div>
+          <div style="text-align:right;">
+            <div>_____________________________</div>
+            <div style="margin-top:4px; font-weight:700;">Branch Manager / Auditor</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    m.classList.add('show');
+  },
 
         <div style="display:flex; justify-content:space-between; margin-top:25px; padding-top:15px; border-top:1px dashed #94a3b8; font-size:0.8rem;">
           <div>
