@@ -1,17 +1,18 @@
-// POS Kiosk Service Worker - Offline Caching
-const CACHE_NAME = 'pos-kiosk-v1';
+// POS Kiosk Service Worker - Network-First Caching
+const CACHE_NAME = 'pos-kiosk-v2';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=2.2',
+  './app.js?v=2.2',
   './manifest.json',
   './favicon.svg'
 ];
 
 self.addEventListener('install', (e) => {
+  self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
 });
 
@@ -30,7 +31,16 @@ self.addEventListener('fetch', (e) => {
     // API calls go to network
     return;
   }
+  // NETWORK-FIRST: Always fetch fresh code from Render if online!
   e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request).catch(() => caches.match('./index.html')))
+    fetch(e.request)
+      .then((networkRes) => {
+        if (networkRes && networkRes.status === 200) {
+          const resClone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, resClone));
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(e.request).then((res) => res || caches.match('./index.html')))
   );
 });
