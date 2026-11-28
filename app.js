@@ -1105,8 +1105,6 @@ const App = {
       this.renderDrawerLedger();
     } else if (tabId === 'khatabook') {
       this.renderKhataBook();
-    this.initLoginSystem();
-    this.initKeyboardShortcuts();
     }
   },
 
@@ -3569,8 +3567,6 @@ const App = {
     this.khataSelectedCustomerId = newCust.id;
     this.closeAddKhataCustomerModal();
     this.renderKhataBook();
-    this.initLoginSystem();
-    this.initKeyboardShortcuts();
 
     AudioSynth.success();
     Toast.show('Customer Added', `Customer ${name} registered in Khatabook!`, 'success');
@@ -3686,8 +3682,6 @@ const App = {
     Storage.addKhataEntry(entry);
     this.closeAddKhataEntryModal();
     this.renderKhataBook();
-    this.initLoginSystem();
-    this.initKeyboardShortcuts();
 
     AudioSynth.success();
     Toast.show(
@@ -3701,8 +3695,6 @@ const App = {
     if (confirm('Are you sure you want to delete this transaction entry?')) {
       Storage.deleteKhataEntry(id);
       this.renderKhataBook();
-    this.initLoginSystem();
-    this.initKeyboardShortcuts();
       Toast.show('Entry Deleted', 'Transaction removed from ledger', 'info');
     }
   },
@@ -3717,8 +3709,6 @@ const App = {
       const remaining = Storage.getKhataCustomers();
       this.khataSelectedCustomerId = remaining.length > 0 ? remaining[0].id : null;
       this.renderKhataBook();
-    this.initLoginSystem();
-    this.initKeyboardShortcuts();
       Toast.show('Customer Deleted', `${cust.name} removed from Khatabook`, 'info');
     }
   },
