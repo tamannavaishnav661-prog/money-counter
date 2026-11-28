@@ -2853,22 +2853,6 @@ const App = {
     m.classList.add('show');
   },
 
-        <div style="display:flex; justify-content:space-between; margin-top:25px; padding-top:15px; border-top:1px dashed #94a3b8; font-size:0.8rem;">
-          <div>
-            <p style="margin:0;">Operator Signature: _______________________</p>
-            <p style="margin:2px 0; color:#64748b; font-size:0.75rem;">(${s.operatorName} - CSP Agent)</p>
-          </div>
-          <div style="text-align:right;">
-            <p style="margin:0;">Branch Officer / Auditor: _______________________</p>
-            <p style="margin:2px 0; color:#64748b; font-size:0.75rem;">(SBI Link Branch Kanpur)</p>
-          </div>
-        </div>
-      </div>
-    `;
-
-    m.classList.add('show');
-  },
-
   closeDenomReportModal() {
     AudioSynth.play(400, 0.04);
     const m = document.getElementById('denomReportModal');

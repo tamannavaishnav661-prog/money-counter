@@ -10,11 +10,11 @@
   <title>Bank CSP &amp; BC Point POS Portal</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="styles.css?v=2.2">
+  <link rel="stylesheet" href="styles.css?v=2.3">
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=2.2').then((reg) => {
+        navigator.serviceWorker.register('./sw.js?v=2.3').then((reg) => {
           reg.update();
         }).catch(() => {});
       });
@@ -1392,7 +1392,7 @@
   <!-- TOAST CONTAINER -->
   <div class="toast-msg-container" id="toastBox"></div>
 
-  <script src="app.js?v=2.2"></script>
+  <script src="app.js?v=2.3"></script>
 
   <!-- ========================================================
        KHATABOOK MODALS: ADD CUSTOMER, ADD ENTRY, REMINDER, STATEMENT
